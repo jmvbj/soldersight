@@ -20,7 +20,7 @@ import { Interactable } from 'InteractionKit.lspkg/Components/Interaction/Intera
 import WorldCameraFinderProvider from 'InteractionKit.lspkg/Providers/CameraProvider/WorldCameraFinderProvider';
 import Event, { PublicApi } from 'InteractionKit.lspkg/Utils/Event';
 import { InputService } from './input/InputService';
-import { getActiveBoard, getBoardDims } from './ActiveBoard';
+import { getActiveBoard, getBoardDims, subscribeBoardChanged } from './ActiveBoard';
 
 const TAG = '[StepButtons]';
 const TEXT_SIZE_PER_CM = 43.886;
@@ -120,6 +120,8 @@ export class StepButtons extends BaseScriptComponent {
       this.build();
       this.ready = true;
       this.applyVisibility();
+      // 运行时换板：按钮排布在板子近端边缘外，随板高移动
+      subscribeBoardChanged(() => this.relayout());
       print(TAG + ' 就绪：' + this.buttons.map((b) => b.id).join('、') + '，按钮 ' + this.w + ' × ' + this.h + ' cm');
     } catch (e) {
       print(TAG + ' 错误：创建按钮失败：' + String(e));
@@ -175,6 +177,21 @@ export class StepButtons extends BaseScriptComponent {
     this.addButton('next', 'Next', COLOR_NEXT, spacing / 2, y, z, () => this.fire('next'));
     if (this.enableClear) {
       this.addButton('clear', 'Clear progress', COLOR_CLEAR, spacing * 1.5, y, z, () => this.fire('clear'));
+    }
+  }
+
+  /** 换板后按新板高重设按钮的 z（x、y 不变）；失败只记日志 */
+  private relayout(): void {
+    try {
+      const dims = getBoardDims(getActiveBoard());
+      const z = dims.heightCm / 2 + this.edgeGapCm + DEPTH_CM / 2;
+      for (const b of this.buttons) {
+        const t = b.root.getTransform();
+        const p = t.getLocalPosition();
+        t.setLocalPosition(new vec3(p.x, p.y, z));
+      }
+    } catch (e) {
+      print(TAG + ' 错误：换板后重排按钮失败：' + String(e));
     }
   }
 

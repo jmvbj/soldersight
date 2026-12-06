@@ -18,7 +18,7 @@
 // 生命周期：onAwake 只绑定事件；创建组件在 OnStartEvent 之后。
 
 import { ProgressBar } from 'UIKit.lspkg/Scripts/Components/ProgressBar/ProgressBar';
-import { getActiveBoard, getBoardDims, countPads } from './ActiveBoard';
+import { getActiveBoard, getBoardDims, countPads, subscribeBoardChanged } from './ActiveBoard';
 
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
@@ -114,6 +114,8 @@ export class ProgressBarView extends BaseScriptComponent {
       return;
     }
 
+    // 运行时换板：进度条宽度跟随新板子宽度
+    subscribeBoardChanged(() => this.resizeToBoard());
     this.refresh();
     this.applyVisible();
     print('[ProgressBarView] 就绪');
@@ -151,6 +153,19 @@ export class ProgressBarView extends BaseScriptComponent {
   }
 
   // ---------- 内部 ----------
+
+  /** 换板后按新板子宽度重设进度条尺寸；失败只记日志，保持原宽度 */
+  private resizeToBoard(): void {
+    if (this.bar === null) return;
+    try {
+      const w = getBoardDims(getActiveBoard()).widthCm;
+      const h = this.barHeightCm > 0 ? this.barHeightCm : 0.6;
+      this.bar.size = new vec3(w, h, 0.2);
+      this.refresh();
+    } catch (e) {
+      print('[ProgressBarView] 警告：换板后重设进度条宽度失败，保持原宽度：' + String(e));
+    }
+  }
 
   private refresh(): void {
     if (this.bar !== null) {

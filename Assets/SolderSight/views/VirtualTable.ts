@@ -9,7 +9,8 @@
 //   后续 Overlay 应挂在 BoardRoot 下，随板子移动和旋转。
 // 板面局部约定：BoardRoot 的 +X 指向贴图右侧（宽度方向），+Z 指向贴图下方（图像 v 增大方向，高度方向），+Y 为板面法线（朝上）。
 
-import { getActiveBoard, getBoardDims, BoardDims } from './ActiveBoard';
+import { getActiveBoard, getBoardDims, BoardDims, subscribeBoardChanged } from './ActiveBoard';
+import { boardData as defaultBoardData } from '../data/board_data';
 
 /** 板面平面节点名（BoardRoot 的子孙节点） */
 const BOARD_MODEL_NAME = 'BoardModel';
@@ -19,6 +20,20 @@ export class VirtualTable extends BaseScriptComponent {
   @input
   @hint("不缩放的板面根节点（原点为板子中心）")
   boardRoot: SceneObject;
+
+  @input
+  @allowUndefined
+  @hint('可选：非默认板（没有贴图的 demo-small 与云端板）使用的无贴图材质，运行时克隆并设为 plainColor；留空则换板时板面材质不变')
+  plainMaterial: Material;
+
+  @input
+  @hint('无贴图板的板面颜色（中性灰）')
+  plainColor: vec4 = new vec4(0.55, 0.55, 0.55, 1);
+
+  /** 板面平面原有的贴图材质（首次换材质前记录） */
+  private texturedMaterial: Material | null = null;
+  /** plainMaterial 的运行时克隆（只创建一次） */
+  private plainClone: Material | null = null;
 
   /** 校验 @input 已连接，未连接时输出错误日志 */
   private checkInputs(): boolean {
@@ -31,7 +46,47 @@ export class VirtualTable extends BaseScriptComponent {
 
   onAwake(): void {
     this.checkInputs();
-    this.createEvent('OnStartEvent').bind(() => this.applyBoardScale());
+    this.createEvent('OnStartEvent').bind(() => {
+      this.applyBoardScale();
+      this.applyBoardMaterial();
+      // 运行时换板：按新板子宽高重设板面平面缩放，并按是否有贴图切换材质
+      subscribeBoardChanged(() => {
+        this.applyBoardScale();
+        this.applyBoardMaterial();
+      });
+    });
+  }
+
+  /**
+   * 按当前板子切换板面材质：默认板（board_id 与 board_data.ts 相同，有贴图）用场景原有材质，
+   * 其它板（demo-small、云端板，没有贴图）用 plainMaterial 的克隆并设为 plainColor（中性灰）。
+   * plainMaterial 未连接时不改动材质。
+   */
+  private applyBoardMaterial(): void {
+    if (!this.checkInputs() || isNull(this.plainMaterial)) return;
+    try {
+      const model = this.findBoardModel(this.boardRoot);
+      if (model === null) return;
+      const visual = model.getComponent('Component.RenderMeshVisual') as RenderMeshVisual;
+      if (isNull(visual)) {
+        print('[VirtualTable] 警告：BoardModel 上没有 RenderMeshVisual，板面材质未切换');
+        return;
+      }
+      if (this.texturedMaterial === null) this.texturedMaterial = visual.mainMaterial;
+      const textured = getActiveBoard().board_id === defaultBoardData.board_id;
+      if (textured) {
+        visual.mainMaterial = this.texturedMaterial;
+      } else {
+        if (this.plainClone === null) {
+          this.plainClone = this.plainMaterial.clone();
+          this.plainClone.mainPass.baseColor = this.plainColor;
+        }
+        visual.mainMaterial = this.plainClone;
+      }
+      print('[VirtualTable] 板面材质：' + (textured ? '贴图' : '纯灰（无贴图）'));
+    } catch (e) {
+      print('[VirtualTable] 错误：切换板面材质失败：' + String(e));
+    }
   }
 
   /** 当前板子尺寸；板子数据宽高非法时输出日志并返回 null */

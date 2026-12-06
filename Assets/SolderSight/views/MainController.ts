@@ -26,7 +26,7 @@ import { completePad, createState, isAllDone, nextPad, padKey, selectTarget, set
 import { createDwell, tickDwell } from '../logic/dwellTracker';
 import { uvToBoardMmXY } from '../logic/coords';
 import { tipsData } from '../data/tips_data';
-import { getActiveBoard } from './ActiveBoard';
+import { getActiveBoard, subscribeBoardChanged } from './ActiveBoard';
 import { OverlayView } from './OverlayView';
 import { ScanAnimation } from './ScanAnimation';
 import { ModeToggle } from './ModeToggle';
@@ -189,58 +189,24 @@ export class MainController extends BaseScriptComponent {
       return;
     }
 
-    // 1) 加载并校验数据（JSON 资源加载不可用，使用后备模块 board_data.ts / tips_data.ts）
-    const boardData = getActiveBoard();
-    try {
-      BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(TAG + ' ' + m) });
-    } catch (e) {
-      this.fail('板子数据加载失败（board_data.ts）：' + String(e));
-      return;
-    }
+    // 1) 焊接建议数据（JSON 资源加载不可用，使用后备模块 tips_data.ts）
     try {
       TipsRepository.fromObject('tips_data.ts', tipsData, { logger: (m) => print(TAG + ' ' + m) });
     } catch (e) {
       // 焊接建议缺失不影响主流程：提示卡会降级为只显示数值
       print(TAG + ' 错误：焊接建议数据加载失败（tips_data.ts），提示卡将降级显示：' + String(e));
     }
-    this.board = boardData;
-    try {
-      this.indexBoard(boardData);
-    } catch (e) {
-      this.fail('板子宽高不合法，无法换算焊盘坐标：' + String(e));
+
+    // 2)~4) 加载并校验板子、初始状态、叠加层、其它视图隐藏（换板时复用同一路径）
+    const boardData = getActiveBoard();
+    const err = this.applyBoard(boardData);
+    if (err !== null) {
+      this.fail(err);
       return;
     }
-
-    // 2) 初始状态：新手模式
-    this.state = createState(boardData);
-    // 恢复本板进度与模式（无记录、记录非法、存储不可用时原样保留初始状态）
-    if (!isNull(this.progress)) {
-      this.state = this.progress.restore(boardData, this.state);
-    } else {
-      print(TAG + ' 警告：progress 未连接，进度不会保存');
-    }
-
-    // 3) 叠加层：先初始化再隐藏，ScanAnimation 发现已就绪就不会自行建立
-    this.overlay.initialize(boardData);
-    if (!this.overlay.isReady()) {
-      this.fail('叠加层初始化失败');
-      return;
-    }
-    this.overlay.setVisible(false);
     if (!isNull(this.settings)) {
-      this.overlay.setShowReference(this.settings.getShowReference());
       this.settings.onShowReferenceChanged.add((on: boolean) => this.overlay.setShowReference(on));
     }
-
-    // 4) 其它视图在扫描完成前隐藏
-    this.modeToggle.setVisible(false);
-    this.modeToggle.setMode(this.state.mode);
-    this.progressBar.setVisible(false);
-    this.progressBar.setProgress(0, this.state.order.length);
-    this.tipCard.hide();
-    this.banner.hide();
-    this.dwellIndicator.hide();
-    this.iron.clearTarget();
 
     // 5) 订阅事件
     this.scan.onScanComplete.add(() => this.guard('onScanComplete', () => this.handleScanComplete()));
@@ -260,9 +226,86 @@ export class MainController extends BaseScriptComponent {
     }
     this.wireAlignment();
 
+    // 运行时换板（任务 22.1）：ActiveBoard.setActiveBoard 触发后重建状态与叠加层，并要求重新对齐
+    subscribeBoardChanged((b: Board) => this.guard('onBoardChanged', () => this.handleBoardChanged(b)));
+
     print(
-      TAG + ' 就绪：元件 ' + boardData.components.length + ' 个，焊盘 ' + this.state.order.length +
+      TAG + ' 就绪：元件 ' + boardData.components.length + ' 个，焊盘 ' + (this.state !== null ? this.state.order.length : 0) +
         ' 个，容差 ' + this.toleranceMm + ' mm，停留 ' + this.dwellThresholdS + ' s',
+    );
+  }
+
+  /**
+   * 按板子数据（重新）初始化：校验、建立焊盘索引与步骤状态、恢复本板进度、重建叠加层、隐藏扫描完成前不应显示的视图。
+   * 成功返回 null，失败返回错误原因（调用方负责 fail）。启动与换板共用。
+   */
+  private applyBoard(boardData: Board): string | null {
+    try {
+      BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(TAG + ' ' + m) });
+    } catch (e) {
+      return '板子数据加载失败（board_data.ts）：' + String(e);
+    }
+    this.board = boardData;
+    try {
+      this.indexBoard(boardData);
+    } catch (e) {
+      return '板子宽高不合法，无法换算焊盘坐标：' + String(e);
+    }
+
+    // 初始状态：新手模式；恢复本板进度与模式（无记录、记录非法、存储不可用时原样保留初始状态）
+    let st = createState(boardData);
+    if (!isNull(this.progress)) {
+      st = this.progress.restore(boardData, st);
+    } else {
+      print(TAG + ' 警告：progress 未连接，进度不会保存');
+    }
+    this.state = st;
+    this.scanned = false;
+    this.finished = false;
+    this.failed = false;
+    this.shownRef = null;
+    this.dwell = createDwell();
+
+    // 叠加层：先初始化再隐藏，ScanAnimation 发现已就绪就不会自行建立；重复 initialize 会清掉旧的
+    this.overlay.initialize(boardData);
+    if (!this.overlay.isReady()) {
+      return '叠加层初始化失败';
+    }
+    this.overlay.setVisible(false);
+    if (!isNull(this.settings)) {
+      this.overlay.setShowReference(this.settings.getShowReference());
+    }
+
+    // 其它视图在扫描完成前隐藏
+    this.modeToggle.setVisible(false);
+    this.modeToggle.setMode(st.mode);
+    this.progressBar.setVisible(false);
+    this.progressBar.setProgress(0, st.order.length);
+    this.tipCard.hide();
+    this.banner.hide();
+    this.dwellIndicator.hide();
+    this.iron.clearTarget();
+    if (!isNull(this.stepButtons)) this.stepButtons.setStepButtonsVisible(false);
+    return null;
+  }
+
+  /**
+   * 换板：取消扫描，按新板子重新初始化，并要求重新对齐（AlignmentController 自行订阅同一事件重置流程）。
+   * 旧板的进度已由 ProgressService 按其 Board_Id 保存，不清除；新板按其 Board_Id 恢复。
+   */
+  private handleBoardChanged(board: Board): void {
+    if (!isNull(this.scan)) this.scan.resetToIdle();
+    // 先写入旧板待保存的进度，避免来回切换时新板恢复读到过期记录
+    if (!isNull(this.progress)) this.progress.flush();
+    const err = this.applyBoard(board);
+    if (err !== null) {
+      this.fail(err);
+      return;
+    }
+    this.refreshButtons();
+    print(
+      TAG + ' 已切换板子 ' + this.currentBoardId() + '：元件 ' + board.components.length + ' 个，焊盘 ' +
+        (this.state !== null ? this.state.order.length : 0) + ' 个，等待重新对齐',
     );
   }
 
@@ -272,8 +315,8 @@ export class MainController extends BaseScriptComponent {
       print(TAG + ' 警告：alignment 未连接，不会有对齐流程，扫描不会启动');
       return;
     }
-    const boardId = this.currentBoardId();
-    this.alignment.onRealign.add(() => this.guard('onRealign', () => this.handleRealign(boardId)));
+    // Board_Id 在事件触发时按当前板子读取（换板后不能沿用启动时的闭包值）
+    this.alignment.onRealign.add(() => this.guard('onRealign', () => this.handleRealign(this.currentBoardId())));
     if (isNull(this.anchor)) {
       print(TAG + ' 警告：anchor 未连接，对齐结果不会保存');
       return;
@@ -281,7 +324,7 @@ export class MainController extends BaseScriptComponent {
     this.alignment.onAligned.add((pose: AlignmentPose) =>
       this.guard('onAligned', () => {
         if (this.restoringPose) return;
-        void this.anchor.saveAlignment(boardId, pose);
+        void this.anchor.saveAlignment(this.currentBoardId(), pose);
       }),
     );
     this.anchor.onRestored.add((pose: AlignmentPose) =>

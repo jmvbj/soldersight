@@ -55,3 +55,9 @@ Assets/SolderSight/config/remote_config.local.ts
 
 # 合成示例板(无网络名、非真实设计),需要入库供测试与示例使用
 !tools/fixtures/*.kicad_pcb
+
+# 本地云端配置及其 meta、调试截图与临时探针(不入库)
+Assets/SolderSight/config/remote_config.local.ts.meta
+devpost/screenshots/*_tmp*.png
+Assets/SolderSight/tests/BoardSelectorProbe.ts
+Assets/SolderSight/tests/BoardSelectorProbe.ts.meta

@@ -171,4 +171,8 @@ def test_source_pcb_not_tracked_by_git():
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
     )
     assert r.returncode == 0, r.stderr
-    assert r.stdout.strip() == ""
+    # tools/fixtures/ 下的合成示例板允许入库
+    tracked = [
+        p for p in r.stdout.split() if not p.replace("\\", "/").startswith("tools/fixtures/")
+    ]
+    assert tracked == []

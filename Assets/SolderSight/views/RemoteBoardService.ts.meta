@@ -1,0 +1,47 @@
+- !<AssetImportMetadata/21eb69e1-6b24-4e62-a6b2-712d375463b9>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 8a09dead-9cfb-4716-bb31-f7ea6e0a5e90
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 8a09dead-9cfb-4716-bb31-f7ea6e0a5e90
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> af00e3bc-80b4-43a1-9d1d-52cbc547db34
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/af00e3bc-80b4-43a1-9d1d-52cbc547db34>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 12a0dc20-b4af-4262-8001-97728116717c
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    mockDelayMs: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - mockDelayMs: !<float> 600.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input float mockDelayMs = 600 {"hint":"预览器中 Mock_Source 的模拟延迟（毫秒），用于在录屏中看到加载过程；0 表示不延迟"}'

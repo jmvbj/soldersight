@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>SolderSight 板子上传工具</title>
+<style>
+  body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; color: #1c1c1c; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; margin: 0 0 8px; }
+  fieldset { border: 1px solid #bbb; border-radius: 6px; margin: 14px 0; padding: 12px 14px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label { display: block; margin: 8px 0 2px; font-size: 14px; }
+  input[type=text], input[type=password], input[type=url] { width: 100%; box-sizing: border-box; padding: 6px; font-family: monospace; }
+  button { padding: 7px 14px; margin: 6px 6px 0 0; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  .note { font-size: 13px; color: #555; }
+  .warn { background: #fff4e0; border: 1px solid #e0b060; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
+  .err { color: #b00020; font-weight: 600; white-space: pre-wrap; }
+  .okmsg { color: #1b6e2d; white-space: pre-wrap; }
+  #code { font-size: 40px; letter-spacing: 8px; font-family: monospace; font-weight: 700; }
+  table { border-collapse: collapse; font-size: 14px; } td, th { border: 1px solid #ccc; padding: 3px 10px; text-align: left; }
+</style>
+</head>
+<body>
+<h1>SolderSight 板子上传工具</h1>
+<p class="note">在浏览器内把 KiCad PCB 转成板子数据，并上传到你自己的 Supabase，得到 6 位短码，在 Lens 中输入即可加载。
+.kicad_pcb 原文件只在本页内存里解析，不会上传；上传内容不含网络名。</p>
+
+<div class="warn">
+  <b>安全说明：</b>匿名密钥（anon key）本身是公开密钥，安全完全靠 Supabase 的 RLS（行级安全）保证，务必先执行
+  <code>schema.sql</code> 并保持 RLS 开启。<b>不要</b>在此填写 service_role 密钥。
+  地址与密钥只保存在本页内存中；仅当你勾选“记住”时才写入本浏览器的 localStorage（共用电脑请勿勾选）。
+  数据对持有匿名密钥的人可读，请勿上传保密设计。
+</div>
+
+<fieldset>
+  <legend>1. Supabase 配置（可选）</legend>
+  <label for="url">项目地址（https://xxxx.supabase.co）</label>
+  <input id="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-project.supabase.co">
+  <label for="key">匿名密钥（anon key）</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 anon public key">
+  <label><input id="remember" type="checkbox"> 在本浏览器记住地址与密钥（localStorage）</label>
+  <button id="forget" type="button">清除已保存的配置</button>
+  <div class="note">未填写时只能“下载 board.json”离线使用。</div>
+</fieldset>
+
+<fieldset>
+  <legend>2. 选择文件与板面</legend>
+  <label for="file">.kicad_pcb 或已生成的 board.json</label>
+  <input id="file" type="file" accept=".kicad_pcb,.json,application/json">
+  <label for="side">板面（仅对 .kicad_pcb 生效；board.json 自带板面）</label>
+  <select id="side"><option value="B.Cu" selected>B.Cu（背面）</option><option value="F.Cu">F.Cu（正面）</option></select>
+  <div id="fileinfo" class="note"></div>
+</fieldset>
+
+<fieldset>
+  <legend>3. 预览与校验</legend>
+  <div id="preview" class="note">尚未选择文件。</div>
+  <div id="error" class="err"></div>
+</fieldset>
+
+<fieldset>
+  <legend>4. 输出</legend>
+  <button id="upload" type="button" disabled>上传并生成短码</button>
+  <button id="download" type="button" disabled>下载 board.json（离线）</button>
+  <div id="status" class="okmsg"></div>
+  <div id="code"></div>
+</fieldset>
+
+<script src="parser.js"></script>
+<script src="uploader.js"></script>
+<script>
+(function () {
+  'use strict';
+  var U = window.SolderSightUploader;
+  var STORE_KEY = 'soldersight.uploader.cfg';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { name: '', isPcb: false, text: '', board: null, valid: false };
+
+  function setText(id, s) { $(id).textContent = s; }
+
+  // 配置：默认只在内存（输入框）；勾选记住才写 localStorage
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      $('url').value = saved.baseUrl || '';
+      $('key').value = saved.anonKey || '';
+      $('remember').checked = true;
+    }
+  } catch (e) { console.warn('读取本地配置失败：', e); }
+
+  function persistCfg() {
+    try {
+      if ($('remember').checked) {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ baseUrl: $('url').value.trim(), anonKey: $('key').value.trim() }));
+      } else {
+        localStorage.removeItem(STORE_KEY);
+      }
+    } catch (e) { console.warn('写入本地配置失败：', e); }
+  }
+  ['url', 'key', 'remember'].forEach(function (id) { $(id).addEventListener('change', persistCfg); });
+  $('forget').addEventListener('click', function () {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) { console.warn(e); }
+    $('url').value = ''; $('key').value = ''; $('remember').checked = false;
+    setText('status', '已清除本浏览器保存的配置。');
+  });
+
+  function cfg() { return { baseUrl: $('url').value, anonKey: $('key').value }; }
+  function hasCfg() { return $('url').value.trim() !== '' && $('key').value.trim() !== ''; }
+
+  function refreshButtons() {
+    $('download').disabled = !state.valid;
+    $('upload').disabled = !(state.valid && hasCfg());
+  }
+  ['url', 'key'].forEach(function (id) { $(id).addEventListener('input', refreshButtons); });
+
+  // 转换 + 校验；失败时只显示原因，保留已选文件（state.text 不清空）
+  function rebuild() {
+    state.board = null; state.valid = false; $('code').textContent = '';
+    setText('error', ''); setText('status', '');
+    if (!state.text) { setText('preview', '尚未选择文件。'); refreshButtons(); return; }
+    var board = null;
+    try {
+      if (state.isPcb) {
+        board = U.boardFromPcbText(state.text, $('side').value);
+      } else {
+        var r = U.boardFromJsonText(state.text);
+        if (!r.ok) throw new Error(r.reason);
+        board = r.board;
+      }
+    } catch (e) {
+      setText('preview', '无法生成板子数据。');
+      setText('error', '转换失败：' + (e && e.message ? e.message : String(e)) + '\n文件仍保留，可更换板面后重试。');
+      refreshButtons(); return;
+    }
+    var v = U.validateBoardData(board);
+    if (!v.ok) {
+      setText('preview', '数据未通过校验。');
+      setText('error', '校验失败：' + v.reason + '\n文件仍保留。');
+      refreshButtons(); return;
+    }
+    state.board = board; state.valid = true;
+    renderPreview(v.stats);
+    refreshButtons();
+  }
+
+  function renderPreview(s) {
+    var box = $('preview'); box.textContent = '';
+    var t = document.createElement('table');
+    function row(k, val) {
+      var tr = t.insertRow(); var a = tr.insertCell(); a.textContent = k; var b = tr.insertCell(); b.textContent = val;
+    }
+    row('板子标识 board_id', s.boardId || '（无）');
+    row('板面', s.side);
+    row('板框', s.widthMm + ' × ' + s.heightMm + ' mm');
+    row('元件数', s.components + '（上限 ' + U.LIMITS.maxComponents + '）');
+    row('焊盘总数', s.pads + '（上限 ' + U.LIMITS.maxPads + '）');
+    row('数据大小', s.bytes + ' 字节（上限 ' + U.LIMITS.maxBytes + '）');
+    var parts = Object.keys(s.types).sort().map(function (k) { return k + ' ×' + s.types[k]; });
+    row('各类型', parts.join('，'));
+    row('校验', '通过（无网络名）');
+    box.appendChild(t);
+  }
+
+  $('file').addEventListener('change', function () {
+    var f = $('file').files && $('file').files[0];
+    if (!f) return;
+    state.name = f.name;
+    state.isPcb = /\.kicad_pcb$/i.test(f.name);
+    if (!state.isPcb && !/\.json$/i.test(f.name)) {
+      setText('error', '不支持的文件类型：请选择 .kicad_pcb 或 .json'); return;
+    }
+    if (f.size > 50 * 1024 * 1024) { setText('error', '文件超过 50 MB，已拒绝读取。'); return; }
+    var rd = new FileReader();
+    rd.onload = function () {
+      state.text = String(rd.result);
+      setText('fileinfo', f.name + '（' + f.size + ' 字节，仅在本页内存中处理，不会上传）');
+      $('side').disabled = !state.isPcb;
+      rebuild();
+    };
+    rd.onerror = function () { setText('error', '读取文件失败：' + (rd.error && rd.error.message)); };
+    rd.readAsText(f, 'utf-8');
+  });
+  $('side').addEventListener('change', function () { if (state.text && state.isPcb) rebuild(); });
+
+  $('download').addEventListener('click', function () {
+    if (!state.valid) return;
+    var blob = new Blob([JSON.stringify(state.board, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'board.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    setText('status', '已生成 board.json 下载（离线方式）。');
+  });
+
+  $('upload').addEventListener('click', function () {
+    if (!state.valid || !hasCfg()) return;
+    $('upload').disabled = true; $('code').textContent = ''; setText('error', ''); setText('status', '正在上传…');
+    U.uploadBoard(cfg(), state.board).then(function (r) {
+      if (r.ok) {
+        $('code').textContent = r.code;
+        setText('status', '上传成功。在 Lens 中输入此短码加载（尝试次数 ' + r.attempts + '）。');
+      } else {
+        setText('status', '');
+        setText('error', '上传失败：' + r.reason + '\n文件与转换结果仍保留，可修正后重试。');
+      }
+    }).catch(function (e) {
+      setText('status', ''); setText('error', '上传失败：' + (e && e.message ? e.message : String(e)));
+    }).then(refreshButtons);
+  });
+
+  refreshButtons();
+})();
+</script>
+</body>
+</html>

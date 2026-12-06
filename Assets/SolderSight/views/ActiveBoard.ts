@@ -40,9 +40,36 @@ export function getActiveBoard(): Board {
   return picked;
 }
 
-/** 切换当前板子（后续的板子选择功能使用；调用前各视图应尚未初始化） */
+/** 板子切换监听器 */
+export type BoardChangedListener = (board: Board) => void;
+
+const boardChangedListeners: BoardChangedListener[] = [];
+
+/** 订阅"当前板子已切换"；返回取消订阅函数。监听器按订阅顺序同步调用，异常只记日志 */
+export function subscribeBoardChanged(listener: BoardChangedListener): () => void {
+  boardChangedListeners.push(listener);
+  return () => {
+    const i = boardChangedListeners.indexOf(listener);
+    if (i >= 0) boardChangedListeners.splice(i, 1);
+  };
+}
+
+/**
+ * 运行时切换当前板子（任务 22.1）：先更新当前板子，再同步通知全部订阅者
+ * （MainController 重建叠加层 / 状态 / 进度，VirtualTable、ScanAnimation、AlignmentController、
+ * StepButtons、ProgressBarView 刷新尺寸缓存）。调用方须保证 board 已通过校验。
+ */
 export function setActiveBoard(board: Board): void {
   activeBoard = board;
+  // 复制一份再遍历，避免监听器内部取消订阅影响遍历
+  const snapshot = boardChangedListeners.slice();
+  for (const l of snapshot) {
+    try {
+      l(board);
+    } catch (e) {
+      print('[ActiveBoard] 错误：板子切换监听器抛出异常：' + String(e));
+    }
+  }
 }
 
 /**

@@ -27,7 +27,7 @@
 import Event, { PublicApi } from 'InteractionKit.lspkg/Utils/Event';
 import { AlignmentPose, PinchHit, Vec3 } from '../logic/alignment';
 import { FlowState, MSG_FIRST, stepFlow } from '../logic/alignmentFlow';
-import { getActiveBoard, getBoardDims } from './ActiveBoard';
+import { getActiveBoard, getBoardDims, subscribeBoardChanged } from './ActiveBoard';
 import { InputService } from './input/InputService';
 import { OverlayView } from './OverlayView';
 import { ScanAnimation } from './ScanAnimation';
@@ -193,6 +193,8 @@ export class AlignmentController extends BaseScriptComponent {
 
     this.ready = true;
     this.refreshPrompt();
+    // 运行时换板：刷新板面尺寸并回到等待 1 号角（不触发 onRealign，不清除任何已保存位姿）
+    subscribeBoardChanged(() => this.guard('onBoardChanged', () => this.resetForBoardChange()));
     print(TAG + ' 就绪：板面 ' + this.widthMm + ' × ' + this.heightMm + ' mm，输入模式 ' + this.input.mode);
   }
 
@@ -226,6 +228,26 @@ export class AlignmentController extends BaseScriptComponent {
     this.refreshPrompt();
     print(TAG + ' 重新对齐：' + r.message);
     this.invokeSafe('onRealign', () => this.realignEvent.invoke());
+  }
+
+  /** 换板：更新板面宽高与提示位置，清除标记并重置对齐流程，叠加层与扫描回到隐藏 / idle；不触发 onRealign */
+  private resetForBoardChange(): void {
+    if (!this.ready) return;
+    const d = getBoardDims(getActiveBoard());
+    this.widthMm = d.widthMm;
+    this.heightMm = d.heightMm;
+    if (this.promptObj !== null) {
+      const half = this.heightMm / 20;
+      this.promptObj.getTransform().setLocalPosition(new vec3(0, PROMPT_LIFT_CM, -(half + PROMPT_GAP_CM)));
+    }
+    const r = stepFlow(this.flow, { type: 'realign' }, this.widthMm, this.heightMm);
+    this.flow = r.state;
+    this.clearMarkers();
+    if (!isNull(this.scan)) this.scan.resetToIdle();
+    if (!isNull(this.overlay)) this.overlay.setVisible(false);
+    this.messageLeftS = 0;
+    this.refreshPrompt();
+    print(TAG + ' 已切换板子：板面 ' + this.widthMm + ' × ' + this.heightMm + ' mm，请重新对齐');
   }
 
   /** 应用已保存的位姿（AnchorService 恢复用）：设置 BoardRoot 位姿并播放扫描，流程进入 aligned */

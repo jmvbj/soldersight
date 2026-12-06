@@ -22,7 +22,7 @@ import { Board } from '../logic/types';
 import { BoardRepository } from '../logic/repository';
 import { createState } from '../logic/stepController';
 import { OverlayView } from './OverlayView';
-import { getActiveBoard, getBoardDims } from './ActiveBoard';
+import { getActiveBoard, getBoardDims, subscribeBoardChanged } from './ActiveBoard';
 
 /** 扫描线起止位置超出板边的距离（厘米），让线完整划出板面 */
 const SCAN_OVERSHOOT_CM = 0.2;
@@ -130,10 +130,34 @@ export class ScanAnimation extends BaseScriptComponent {
       this.phase = 'disabled';
       return;
     }
+    // 运行时换板：刷新板子缓存（尺寸、点亮顺序）并回到 idle
+    subscribeBoardChanged((b: Board) => this.onBoardChanged(b));
     print(
       '[ScanAnimation] 就绪：等待对齐成功后触发，叠加层已隐藏，元件 ' + this.revealOrder.length + ' 个，板面 ' +
         this.boardWcm + ' × ' + this.boardHcm + ' cm',
     );
+  }
+
+  /** 换板：取消进行中的扫描，按新板子刷新尺寸与点亮顺序；板子非法时扫描不可用 */
+  private onBoardChanged(board: Board): void {
+    this.resetToIdle();
+    try {
+      BoardRepository.fromObject('board_data.ts', board, { logger: (m) => print(m) });
+      const d = getBoardDims(board);
+      this.boardWcm = d.widthCm;
+      this.boardHcm = d.heightCm;
+      this.board = board;
+      this.revealOrder = board.components
+        .map((c) => ({ ref: c.ref, v: c.center.v }))
+        .sort((a, b) => a.v - b.v);
+      this.revealIndex = 0;
+      if (this.phase === 'disabled') this.phase = 'idle';
+      print('[ScanAnimation] 已切换板子：元件 ' + this.revealOrder.length + ' 个，板面 ' + this.boardWcm + ' × ' + this.boardHcm + ' cm');
+    } catch (e) {
+      print('[ScanAnimation] 错误：换板后板子数据非法，扫描不可用：' + String(e));
+      this.board = null;
+      this.phase = 'disabled';
+    }
   }
 
   // ---------- 公开接口 ----------

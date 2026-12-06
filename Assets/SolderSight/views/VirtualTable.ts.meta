@@ -30,6 +30,8 @@
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
     boardRoot: false
+    plainColor: false
+    plainMaterial: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -40,8 +42,12 @@
     []
   DefaultScriptInputs:
     - boardRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      plainMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      plainColor: !<Vec4> {x: 0.550000, y: 0.550000, z: 0.550000, w: 1.000000}
   ScriptTypes:
     -
       {}
   InputLines:
     - '// @input SceneObject boardRoot {"hint":"不缩放的板面根节点（原点为板子中心）"}'
+    - '// @input Asset.Material plainMaterial {"hint":"可选：非默认板（没有贴图的 demo-small 与云端板）使用的无贴图材质，运行时克隆并设为 plainColor；留空则换板时板面材质不变"}'
+    - '// @input vec4 plainColor = {0.55,0.55,0.55,1} {"hint":"无贴图板的板面颜色（中性灰）"}'
