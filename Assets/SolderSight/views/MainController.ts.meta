@@ -40,9 +40,11 @@
     iron: false
     modeToggle: false
     overlay: false
+    progress: false
     progressBar: false
     scan: false
     scanButtonHost: false
+    settings: false
     stepButtons: false
     tipCard: false
     toleranceMm: false
@@ -68,6 +70,8 @@
       anchor: !<MappingBased.AssignableType_10> 00000000-0000-0000-0000-000000000000
       input: !<MappingBased.AssignableType_11> 00000000-0000-0000-0000-000000000000
       stepButtons: !<MappingBased.AssignableType_12> 00000000-0000-0000-0000-000000000000
+      progress: !<MappingBased.AssignableType_13> 00000000-0000-0000-0000-000000000000
+      settings: !<MappingBased.AssignableType_14> 00000000-0000-0000-0000-000000000000
       enableVirtualIron: true
       toleranceMm: 2.500000
       dwellThresholdS: 1.500000
@@ -89,6 +93,8 @@
     - '// @input AssignableType_10 anchor {"hint":"AnchorService：启动时恢复对齐位姿，对齐成功保存，重新对齐清除；留空则不保存"}'
     - '// @input AssignableType_11 input {"hint":"InputService：订阅 onNext / onBack / onSelectPad，并提供输入模式（preview / device）；留空则按 preview 处理且没有 Next / Back"}'
     - '// @input AssignableType_12 stepButtons {"hint":"StepButtons：按状态刷新 Next / Back 可用性，订阅 Clear progress；留空则不刷新"}'
+    - '// @input AssignableType_13 progress {"hint":"ProgressService：启动时恢复本板进度与模式，完成 / 撤销 / 模式切换后 0.5 秒内保存，Clear progress 清除本板存档；留空则不保存"}'
+    - '// @input AssignableType_14 settings {"hint":"SettingsPanel：Show reference 开关同步给叠加层；留空则位号开关保持叠加层自身的初始值"}'
     - '// @input bool enableVirtualIron = true {"hint":"是否启用虚拟烙铁（仅输入模式为 preview 时生效；device 模式一律隐藏烙铁并关闭停留判定）"}'
     - '// @input float toleranceMm = 2.5 {"hint":"停留判定容差（毫米）：烙铁尖到目标焊盘中心的三维距离不超过该值才累计停留"}'
     - '// @input float dwellThresholdS = 1.5 {"hint":"停留完成阈值（秒）"}'

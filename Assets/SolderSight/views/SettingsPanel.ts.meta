@@ -1,0 +1,65 @@
+- !<AssetImportMetadata/330d3e98-8570-404b-adfc-20d4a2490085>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 20056edb-9c26-407c-b8a1-763b55b5cafb
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 20056edb-9c26-407c-b8a1-763b55b5cafb
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> d1478e0c-1fd4-458f-9523-7c70828d4a98
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/d1478e0c-1fd4-458f-9523-7c70828d4a98>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 2ac8a6b8-ec6a-4194-8fce-595158da5424
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    boxMesh: false
+    font: false
+    heightCm: false
+    material: false
+    panelOffsetCm: false
+    spacingCm: false
+    widthCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - boxMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      material: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      widthCm: !<float> 0.000000
+      heightCm: !<float> 0.000000
+      panelOffsetCm: !<Vec3> {x: 0.000000, y: 3.000000, z: 0.000000}
+      spacingCm: 4.500000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.RenderMesh boxMesh {"hint":"Assets/Box.mesh：按钮外观；留空则只提供设置与事件，不创建按钮"}'
+    - '// @input Asset.Material material {"hint":"无光照材质（OverlayMaterial），运行时克隆并上色；留空则不创建按钮"}'
+    - '// @input Asset.Font font {"hint":"可选：按钮文字字体"}'
+    - '// @input float widthCm {"hint":"按钮宽度（厘米），不小于 3；非法值回退 7"}'
+    - '// @input float heightCm {"hint":"按钮高度（厘米），不小于 2；非法值回退 3"}'
+    - '// @input vec3 panelOffsetCm = {0,3,0} {"hint":"面板（第一个按钮中心）相对本节点的局部位置（厘米）；在场景中调整，应在默认视野内且不遮挡板面"}'
+    - '// @input float spacingCm = 4.5 {"hint":"相邻按钮中心距（厘米），不小于高度的 1.5 倍；非法值回退为高度 × 1.5"}'

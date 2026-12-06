@@ -225,6 +225,9 @@
   ScriptAsset: !<reference> 305f5926-d31e-4556-9b36-ccbb54a6377d
   ScriptInputsDefault:
     aiHintService: true
+    handLostSeconds: true
+    wristSideOffsetCm: true
+    wristTopOffsetCm: true
     font: true
     maxPoints: true
     anchorAlongHandleCm: true
@@ -241,6 +244,14 @@
       ironRoot: !<reference.SceneObject> 115424cb-a55b-4e30-bd71-c2f93f0e4683
       ironBehavior: !<MappingBased.AssignableType_1> a492f13e-f47b-43d5-98dc-3114dd965079
       aiHintService: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      settings: !<MappingBased.AssignableType_3> 7a76a44c-6d79-4c2e-8937-4edc21a0c466
+      inputService: !<MappingBased.AssignableType_4> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+      deviceInput: !<MappingBased.AssignableType_5> 4321d70e-46e8-421e-945f-5a64015b61ac
+      dockAnchor: !<reference.SceneObject> af12173e-636c-4ef1-aec2-47d357824aab
+      dockOffsetCm: !<Vec3> {x: 3.500000, y: 9.000000, z: -2.000000}
+      handLostSeconds: 0.500000
+      wristSideOffsetCm: !<float> 3.000000
+      wristTopOffsetCm: !<float> 4.000000
       planeMesh: !<reference.RenderMesh> b41f9a60-bcb3-4d4c-b6b0-2281bf075a4f
       bgMaterial: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000
@@ -451,6 +462,22 @@
     []
   Components:
     []
+- !<ScriptComponent/0d0af5c7-8b6d-49bb-b408-ff6228247cc6>
+  PrefabRemaps:
+    []
+  Name: ProgressService
+  Enabled: true
+  ScriptAsset: !<reference> 6433cc68-34f6-45e0-8232-358a02aaa83c
+  ScriptInputsDefault:
+    throttleS: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      throttleS: !<float> 0.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/0e778a10-bd57-4a2a-b20a-b6f4326e8058>
   PrefabRemaps:
     []
@@ -646,6 +673,8 @@
     - !<own> 7fe067d4-a530-4c67-b160-717f2660eeb2
     - !<own> fc531dbe-1d2d-4341-99a2-00701aefd110
     - !<own> 33f5a4bd-bcba-42a7-92bc-f7084fff91d9
+    - !<own> ac9537ce-3a29-4544-8edc-2bff1b44ba80
+    - !<own> af12173e-636c-4ef1-aec2-47d357824aab
   Components:
     []
 - !<SceneObject/1fc7fa3e-6910-4741-b8a7-1b6660a39a9d>
@@ -1501,6 +1530,21 @@
     - !<own> 4c195c04-c397-454e-bd08-3485f37d84fe
   Components:
     []
+- !<SceneObject/6e674b77-7824-4da3-81a4-6eab41b5af18>
+  PrefabRemaps:
+    []
+  Name: ProgressService
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 0d0af5c7-8b6d-49bb-b408-ff6228247cc6
 - !<SceneObject/7037a633-4899-4f2e-bc97-2e3f35395687>
   PrefabRemaps:
     []
@@ -1667,6 +1711,29 @@
     []
   Components:
     - !<own> d768888f-15ae-4ea8-bd72-a684d628cb9c
+- !<ScriptComponent/7a76a44c-6d79-4c2e-8937-4edc21a0c466>
+  PrefabRemaps:
+    []
+  Name: SettingsPanel
+  Enabled: true
+  ScriptAsset: !<reference> 20056edb-9c26-407c-b8a1-763b55b5cafb
+  ScriptInputsDefault:
+    font: true
+    spacingCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      boxMesh: !<reference.RenderMesh> 7beb312e-7f26-4ee2-9e9d-d0960172a3a4
+      material: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      widthCm: !<float> 7.000000
+      heightCm: !<float> 3.000000
+      panelOffsetCm: !<Vec3> {x: -6.000000, y: 24.000000, z: 2.000000}
+      spacingCm: 4.500000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/7aa85bd8-d423-42cd-b190-473711e94929>
   PrefabRemaps:
     []
@@ -2112,7 +2179,7 @@
     Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
     HasSegmentScaleCompensation: false
   Children:
-    []
+    - !<own> 6e674b77-7824-4da3-81a4-6eab41b5af18
   Components:
     - !<own> be1e5239-4657-4edd-9ce6-67339f5b0811
 - !<SceneObject/9e373d68-993f-4c8f-83a0-6644f1d9fefd>
@@ -2364,6 +2431,36 @@
     - !<own> f6687ab7-52ac-408d-a892-8a9559125450
   Components:
     []
+- !<SceneObject/ac9537ce-3a29-4544-8edc-2bff1b44ba80>
+  PrefabRemaps:
+    []
+  Name: SettingsPanel
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 7a76a44c-6d79-4c2e-8937-4edc21a0c466
+- !<SceneObject/af12173e-636c-4ef1-aec2-47d357824aab>
+  PrefabRemaps:
+    []
+  Name: WristCardDock
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    []
 - !<SceneObject/b22d97e6-4c06-4135-af29-d26adb2b9d86>
   PrefabRemaps:
     []
@@ -2599,6 +2696,8 @@
       anchor: !<MappingBased.AssignableType_10> a1d14236-e08d-4eb7-8de2-6b8a07e5df58
       input: !<MappingBased.AssignableType_11> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
       stepButtons: !<MappingBased.AssignableType_12> 54e4d6f9-234f-4c06-99ce-01f4b3f09bfe
+      progress: !<MappingBased.AssignableType_13> 0d0af5c7-8b6d-49bb-b408-ff6228247cc6
+      settings: !<MappingBased.AssignableType_14> 7a76a44c-6d79-4c2e-8937-4edc21a0c466
       enableVirtualIron: true
       toleranceMm: 2.500000
       dwellThresholdS: 1.500000

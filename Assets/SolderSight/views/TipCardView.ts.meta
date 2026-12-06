@@ -36,16 +36,24 @@
     cardWidthCm: false
     debugRef: false
     debugShow: false
+    deviceInput: false
+    dockAnchor: false
+    dockOffsetCm: false
     font: false
+    handLostSeconds: false
+    inputService: false
     ironBehavior: false
     ironRoot: false
     maxPoints: false
     nearHeightMm: false
     nearMarginMm: false
     planeMesh: false
+    settings: false
     sideOffsetCm: false
     titleEmCm: false
     topOffsetCm: false
+    wristSideOffsetCm: false
+    wristTopOffsetCm: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -58,6 +66,14 @@
     - ironRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
       ironBehavior: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
       aiHintService: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      settings: !<MappingBased.AssignableType_3> 00000000-0000-0000-0000-000000000000
+      inputService: !<MappingBased.AssignableType_4> 00000000-0000-0000-0000-000000000000
+      deviceInput: !<MappingBased.AssignableType_5> 00000000-0000-0000-0000-000000000000
+      dockAnchor: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      dockOffsetCm: !<Vec3> {x: -10.000000, y: 8.000000, z: 0.000000}
+      handLostSeconds: 0.500000
+      wristSideOffsetCm: !<float> 3.000000
+      wristTopOffsetCm: !<float> 4.000000
       planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
       bgMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000
@@ -79,6 +95,14 @@
     - '// @input SceneObject ironRoot {"hint":"IronRoot：烙铁根节点（局部 +Y 为手柄方向），提示卡以它为基准定位"}'
     - '// @input AssignableType_1 ironBehavior {"hint":"可选：VirtualIronBehavior，用于自动判断烙铁是否靠近板子"}'
     - '// @input AssignableType_2 aiHintService {"hint":"可选：AiHintService；无内容或失败时 AI_Hint 行隐藏"}'
+    - '// @input AssignableType_3 settings {"hint":"SettingsPanel：提供 Language 与 Hand；留空则语言为 zh（与 v1 一致）、手为 right"}'
+    - '// @input AssignableType_4 inputService {"hint":"InputService：提供输入模式（preview / device）；留空按 preview 处理，即沿用 v1 挂烙铁手柄"}'
+    - '// @input AssignableType_5 deviceInput {"hint":"DeviceInput：提供手腕位置；留空则使用 inputService 上连接的 deviceInput，仍没有则 device 模式一直停靠"}'
+    - '// @input SceneObject dockAnchor {"hint":"停靠点节点（板边固定位置）；留空使用本节点的父节点。位置由 dockOffsetCm 相对该节点给出"}'
+    - '// @input vec3 dockOffsetCm = {-10,8,0} {"hint":"停靠位置：相对停靠点节点的局部坐标（厘米），卡片左上角落在此处；在场景（任务 16.2）中调整到板边外"}'
+    - '// @input float handLostSeconds = 0.5 {"hint":"手部未被追踪超过多少秒后停靠板边，默认 0.5"}'
+    - '// @input float wristSideOffsetCm = 3 {"hint":"卡片右（左）边缘到手腕的水平距离（厘米），默认 3"}'
+    - '// @input float wristTopOffsetCm = 4 {"hint":"卡片上边缘高出手腕的距离（厘米），默认 4"}'
     - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米平面网格，用于底板"}'
     - '// @input Asset.Material bgMaterial {"hint":"OverlayMaterial：无光照、Normal 混合的材质，运行时克隆给底板"}'
     - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'

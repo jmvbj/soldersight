@@ -40,6 +40,8 @@ import { AnchorService } from './AnchorService';
 import { AlignmentPose } from '../logic/alignment';
 import { InputService } from './input/InputService';
 import { StepButtons } from './StepButtons';
+import { ProgressService } from './ProgressService';
+import { SettingsPanel } from './SettingsPanel';
 
 const TAG = '[MainController]';
 
@@ -122,6 +124,16 @@ export class MainController extends BaseScriptComponent {
   stepButtons: StepButtons;
 
   @input
+  @allowUndefined
+  @hint('ProgressService：启动时恢复本板进度与模式，完成 / 撤销 / 模式切换后 0.5 秒内保存，Clear progress 清除本板存档；留空则不保存')
+  progress: ProgressService;
+
+  @input
+  @allowUndefined
+  @hint('SettingsPanel：Show reference 开关同步给叠加层；留空则位号开关保持叠加层自身的初始值')
+  settings: SettingsPanel;
+
+  @input
   @hint('是否启用虚拟烙铁（仅输入模式为 preview 时生效；device 模式一律隐藏烙铁并关闭停留判定）')
   enableVirtualIron: boolean = true;
 
@@ -201,6 +213,12 @@ export class MainController extends BaseScriptComponent {
 
     // 2) 初始状态：新手模式
     this.state = createState(boardData);
+    // 恢复本板进度与模式（无记录、记录非法、存储不可用时原样保留初始状态）
+    if (!isNull(this.progress)) {
+      this.state = this.progress.restore(boardData, this.state);
+    } else {
+      print(TAG + ' 警告：progress 未连接，进度不会保存');
+    }
 
     // 3) 叠加层：先初始化再隐藏，ScanAnimation 发现已就绪就不会自行建立
     this.overlay.initialize(boardData);
@@ -209,6 +227,10 @@ export class MainController extends BaseScriptComponent {
       return;
     }
     this.overlay.setVisible(false);
+    if (!isNull(this.settings)) {
+      this.overlay.setShowReference(this.settings.getShowReference());
+      this.settings.onShowReferenceChanged.add((on: boolean) => this.overlay.setShowReference(on));
+    }
 
     // 4) 其它视图在扫描完成前隐藏
     this.modeToggle.setVisible(false);
@@ -363,6 +385,11 @@ export class MainController extends BaseScriptComponent {
     if (!isNull(this.stepButtons)) this.stepButtons.setStepButtonsVisible(true);
     this.refreshButtons();
     print(TAG + ' 扫描完成：叠加层与模式开关已显示，当前目标 ' + this.describe(s.current));
+    // 恢复的进度可能已全部完成：直接进入完成状态
+    if (isAllDone(s)) {
+      this.handleAllDone();
+      this.refreshButtons();
+    }
 
     if (this.debugCompleteAll) {
       this.debugFinishAll();
@@ -378,6 +405,7 @@ export class MainController extends BaseScriptComponent {
       this.overlay.render(this.state);
       this.progressBar.setVisible(mode === 'beginner' && !this.finished);
     }
+    this.saveProgressSoon();
     print(TAG + ' 模式切换为 ' + mode + '，已完成 ' + this.state.done.size + ' / ' + this.state.order.length + '，目标 ' + this.describe(this.state.current));
   }
 
@@ -418,6 +446,7 @@ export class MainController extends BaseScriptComponent {
     this.overlay.onPadCompleted(key);
     this.overlay.render(next);
     this.refreshProgress();
+    this.saveProgressSoon();
     print(
       TAG + ' [' + source + '] 焊盘完成 ' + key + '，进度 ' + next.done.size + ' / ' + next.order.length + '，下一目标 ' + this.describe(next.current),
     );
@@ -454,13 +483,22 @@ export class MainController extends BaseScriptComponent {
     this.refreshProgress();
     this.applyTarget(true);
     this.refreshButtons();
+    this.saveProgressSoon();
     print(TAG + ' Back：撤销到 ' + this.describe(next.current) + '，进度 ' + next.done.size + ' / ' + next.order.length);
   }
 
-  /** Clear progress：清空完成记录并回到初始状态，保留当前模式（存档清除由 15.x 的 ProgressService 负责） */
+  /** 状态变化后请求保存（ProgressService 0.5 秒内合并写入）；未接入或状态为空时不做事 */
+  private saveProgressSoon(): void {
+    if (isNull(this.progress) || this.state === null) return;
+    this.progress.requestSave(this.currentBoardId(), this.state);
+  }
+
+  /** Clear progress：清除本板存档，清空完成记录并回到初始状态，保留当前模式 */
   private resetProgress(): void {
     if (this.failed || this.board === null || this.state === null) return;
     const mode = this.state.mode;
+    // 先清本板存档（同时丢弃未写入的保存），再重置内存状态
+    if (!isNull(this.progress)) this.progress.clear(this.currentBoardId());
     this.state = setMode(createState(this.board), mode);
     this.finished = false;
     this.dwell = createDwell();

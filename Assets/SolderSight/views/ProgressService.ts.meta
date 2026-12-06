@@ -1,0 +1,47 @@
+- !<AssetImportMetadata/4057bce3-2797-4c94-85d7-a9366295c671>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 6433cc68-34f6-45e0-8232-358a02aaa83c
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 6433cc68-34f6-45e0-8232-358a02aaa83c
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 2d18d406-1e52-49e1-9bad-fa0ba4f1eaa6
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/2d18d406-1e52-49e1-9bad-fa0ba4f1eaa6>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 80839dba-68d8-4ef4-b2b1-dc68196f283f
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    throttleS: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - throttleS: !<float> 0.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input float throttleS {"hint":"合并写入窗口（秒），需求 16.1 要求 0.5 秒内保存；非法值回退 0.5"}'

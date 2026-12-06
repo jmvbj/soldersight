@@ -1,4 +1,15 @@
-﻿// TipCardView：跟随烙铁的提示卡（需求 7.1~7.5、8.3、8.4）
+// TipCardView：Wrist_Card 提示卡（v1 需求 7.1~7.5、8.3、8.4；v2 需求 17.1~17.5，任务 16.1）
+//
+// v2 定位规则：
+//   - preview 模式（或未连接 inputService）：与 v1 完全相同，挂在虚拟烙铁手柄一侧；
+//   - device 模式：卡片跟随 SettingsPanel 的 Hand（握烙铁那只手）的手腕，位于手腕内侧（右手在左、左手在右）上方；
+//     该手连续 handLostSeconds（默认 0.5）秒未被追踪则停靠到 dockAnchor（缺省为本节点父节点）局部 dockOffsetCm 处；重新追踪到后回到手腕；
+//     device 模式下不使用烙铁靠近判断，有目标就显示，无目标（全部完成）隐藏。
+//   - 语言取自 SettingsPanel.getLanguage()（未连接 settings 时为 zh，与 v1 输出一致）；语言或手变化后下一帧刷新（远小于 0.5 秒）。
+//   - 极性行同时识别中文 "极性："与英文 "Polarity:"前缀（tipResolver 不变，在视图层兼容）。
+//
+// ----- 以下为 v1 说明 -----
+// TipCardView：跟随烙铁的提示卡（需求 7.1~7.5、8.3、8.4）
 // 视觉决定以 devpost/design-brief.md 为准：
 //   - 提示卡贴在握烙铁那只手的下半段，即烙铁手柄靠手的一侧，用固定偏移跟着烙铁移动；
 //     放在手柄一侧（烙铁在视野右半边时放左侧，反之放右侧，保证留在视野内），
@@ -28,13 +39,16 @@
 // 生命周期：onAwake 只绑定事件；创建节点、读数据在 OnStartEvent 之后。
 
 import WorldCameraFinderProvider from 'InteractionKit.lspkg/Providers/CameraProvider/WorldCameraFinderProvider';
-import { Component as BoardComponent, TipEntry } from '../logic/types';
+import { Component as BoardComponent, Language, TipEntry } from '../logic/types';
 import { BoardRepository, TipsRepository } from '../logic/repository';
 import { resolveTip } from '../logic/tipResolver';
 import { tipsData } from '../data/tips_data';
 import { getActiveBoard, getBoardDims, BoardDims } from './ActiveBoard';
 import { VirtualIronBehavior } from './VirtualIronBehavior';
 import { AiHintService } from './AiHintService';
+import { SettingsPanel, HandSide } from './SettingsPanel';
+import { InputService } from './input/InputService';
+import { DeviceInput } from './input/DeviceInput';
 
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
@@ -57,6 +71,11 @@ const COLOR_POINTS = new vec4(0.88, 0.94, 1.0, 1);
 const COLOR_POLARITY = new vec4(1.0, 0.72, 0.38, 1);
 const COLOR_AI = new vec4(0.6, 1.0, 0.88, 1);
 const COLOR_OUTLINE = new vec4(0.02, 0.05, 0.1, 1);
+
+/** 极性行前缀（中英文、全角/半角冒号）；tipResolver 输出 "极性："或 "Polarity: " */
+export function isPolarityLine(line: string): boolean {
+  return /^(极性[：:]|Polarity[：:])/.test(line);
+}
 
 /** 提示卡的一个文字块：一个 Text 组件，内容为若干已折行的文字 */
 interface Block {
@@ -81,6 +100,42 @@ export class TipCardView extends BaseScriptComponent {
   @allowUndefined
   @hint('可选：AiHintService；无内容或失败时 AI_Hint 行隐藏')
   aiHintService: AiHintService;
+
+  @input
+  @allowUndefined
+  @hint('SettingsPanel：提供 Language 与 Hand；留空则语言为 zh（与 v1 一致）、手为 right')
+  settings: SettingsPanel;
+
+  @input
+  @allowUndefined
+  @hint('InputService：提供输入模式（preview / device）；留空按 preview 处理，即沿用 v1 挂烙铁手柄')
+  inputService: InputService;
+
+  @input
+  @allowUndefined
+  @hint('DeviceInput：提供手腕位置；留空则使用 inputService 上连接的 deviceInput，仍没有则 device 模式一直停靠')
+  deviceInput: DeviceInput;
+
+  @input
+  @allowUndefined
+  @hint('停靠点节点（板边固定位置）；留空使用本节点的父节点。位置由 dockOffsetCm 相对该节点给出')
+  dockAnchor: SceneObject;
+
+  @input
+  @hint('停靠位置：相对停靠点节点的局部坐标（厘米），卡片左上角落在此处；在场景（任务 16.2）中调整到板边外')
+  dockOffsetCm: vec3 = new vec3(-10, 8, 0);
+
+  @input
+  @hint('手部未被追踪超过多少秒后停靠板边，默认 0.5')
+  handLostSeconds: number = 0.5;
+
+  @input
+  @hint('卡片右（左）边缘到手腕的水平距离（厘米），默认 3')
+  wristSideOffsetCm: number = 3;
+
+  @input
+  @hint('卡片上边缘高出手腕的距离（厘米），默认 4')
+  wristTopOffsetCm: number = 4;
 
   @input
   @hint('Assets/Plane.mesh：1×1 厘米平面网格，用于底板')
@@ -158,6 +213,13 @@ export class TipCardView extends BaseScriptComponent {
   private ready: boolean = false;
   /** 卡片在手柄的哪一侧：+1 为用户视角右侧，-1 为左侧 */
   private sideSign: number = -1;
+  /** 上一次用于渲染的语言；变化时重新填充内容 */
+  private lastLang: Language | null = null;
+  /** 上一次的手；变化时重置手腕跟随 */
+  private lastHand: HandSide | null = null;
+  /** 手部开始丢失的时间（getTime()）；null 表示当前被追踪 */
+  private lostSince: number | null = null;
+  private docked: boolean = false;
 
   onAwake(): void {
     // onAwake 只绑定事件，不访问其它组件
@@ -234,6 +296,7 @@ export class TipCardView extends BaseScriptComponent {
     }
     this.target = component;
     this.token++;
+    this.setBlock(this.aiBlock, []);
     if (!this.ready) {
       print('[TipCardView] 警告：提示卡尚未就绪，目标已记录，就绪后需再次调用 showFor');
       return;
@@ -289,7 +352,9 @@ export class TipCardView extends BaseScriptComponent {
   /** 按 resolveTip 的结果填充各文字块（折行后存入 lines，relayout 再排版） */
   private fillContent(c: BoardComponent): void {
     const tipsMap = this.tips !== null ? this.tips.tips : {};
-    const resolved = resolveTip(c, tipsMap);
+    const lang = this.currentLanguage();
+    this.lastLang = lang;
+    const resolved = resolveTip(c, tipsMap, lang);
     if (resolved.missingType !== undefined) {
       // 需求 8.4：缺少该类型条目时降级显示，并输出缺失的元件类型
       print('[TipCardView] 警告：Tips_Data 缺少元件类型 "' + resolved.missingType + '" 的条目（' + c.ref + '），提示卡降级显示');
@@ -301,7 +366,7 @@ export class TipCardView extends BaseScriptComponent {
     this.setBlock(this.titleBlock, this.wrap(c.value, inner, this.titleBlock !== null ? this.titleBlock.emCm : body));
 
     if (resolved.missingType !== undefined) {
-      this.setBlock(this.specBlock, this.wrap('暂无该类型的焊接建议', inner, body));
+      this.setBlock(this.specBlock, this.wrap(lang === 'en' ? 'No soldering tips for this component type' : '暂无该类型的焊接建议', inner, body));
       this.setBlock(this.pointsBlock, []);
       this.setBlock(this.polarityBlock, []);
     } else {
@@ -310,7 +375,7 @@ export class TipCardView extends BaseScriptComponent {
       let polarity = '';
       const points: string[] = [];
       for (let i = 3; i < lines.length; i++) {
-        if (lines[i].indexOf('极性：') === 0) {
+        if (isPolarityLine(lines[i])) {
           polarity = lines[i];
         } else {
           points.push(lines[i]);
@@ -322,7 +387,6 @@ export class TipCardView extends BaseScriptComponent {
       this.setBlock(this.pointsBlock, this.wrapAll(shownPoints.map((p) => '• ' + p), inner, body));
       this.setBlock(this.polarityBlock, polarity !== '' ? this.wrap(polarity, inner, body) : []);
     }
-    this.setBlock(this.aiBlock, []);
   }
 
   /** 异步请求 AI 补充一行；失败、空串或目标已变化时保持隐藏 */
@@ -339,7 +403,7 @@ export class TipCardView extends BaseScriptComponent {
     p.then((text: string) => {
       if (token !== this.token || this.target === null) return;
       if (typeof text !== 'string' || text === '') return;
-      this.setBlock(this.aiBlock, this.wrap('AI：' + text, this.innerWidth(), this.bodyEm()));
+      this.setBlock(this.aiBlock, this.wrap((this.currentLanguage() === 'en' ? 'AI: ' : 'AI：') + text, this.innerWidth(), this.bodyEm()));
       this.relayout();
     }).catch((e: unknown) => {
       print('[TipCardView] 警告：AI 提示处理失败，已忽略：' + String(e));
@@ -440,7 +504,42 @@ export class TipCardView extends BaseScriptComponent {
   private wantVisible(): boolean {
     if (this.target === null || !this.ready) return false;
     if (this.debugShow) return true;
+    if (this.currentMode() === 'device') return true;
     return this.near;
+  }
+
+  private currentMode(): 'preview' | 'device' {
+    return isNull(this.inputService) ? 'preview' : this.inputService.mode;
+  }
+
+  private currentLanguage(): Language {
+    return isNull(this.settings) ? 'zh' : this.settings.getLanguage();
+  }
+
+  private currentHand(): HandSide {
+    return isNull(this.settings) ? 'right' : this.settings.getHand();
+  }
+
+  private wristSource(): DeviceInput | null {
+    if (!isNull(this.deviceInput)) return this.deviceInput;
+    if (!isNull(this.inputService) && !isNull(this.inputService.deviceInput)) return this.inputService.deviceInput;
+    return null;
+  }
+
+  /** 语言或手变化后刷新（每帧检查，满足 0.5 秒内刷新） */
+  private refreshIfSettingsChanged(): void {
+    const hand = this.currentHand();
+    if (this.lastHand !== null && hand !== this.lastHand) {
+      this.lostSince = null;
+      this.docked = false;
+    }
+    this.lastHand = hand;
+    const lang = this.currentLanguage();
+    if (this.lastLang !== null && lang !== this.lastLang && this.target !== null) {
+      this.fillContent(this.target);
+      this.relayout();
+    }
+    this.lastLang = lang;
   }
 
   private applyVisible(): void {
@@ -453,7 +552,7 @@ export class TipCardView extends BaseScriptComponent {
 
   /** 未手动指定时，用烙铁尖的板面状态判断是否靠近板子 */
   private updateAutoProximity(): void {
-    if (this.manualNear || isNull(this.ironBehavior)) return;
+    if (this.manualNear || isNull(this.ironBehavior) || this.currentMode() === 'device') return;
     const t = this.ironBehavior.getTip();
     let near = false;
     let dims: BoardDims | null = null;
@@ -477,8 +576,69 @@ export class TipCardView extends BaseScriptComponent {
 
   private onLateUpdate(): void {
     if (!this.ready) return;
+    this.refreshIfSettingsChanged();
     this.updateAutoProximity();
-    if (!this.shown || this.root === null || isNull(this.ironRoot)) return;
+    this.applyVisible();
+    if (!this.shown || this.root === null) return;
+    if (this.currentMode() === 'device') {
+      this.followWristOrDock();
+      return;
+    }
+    this.followIron();
+  }
+
+  /** device 模式：跟随握烙铁那只手的手腕；手部丢失超时后停靠板边 */
+  private followWristOrDock(): void {
+    try {
+      const now = getTime();
+      const src = this.wristSource();
+      const wrist = src !== null ? src.getWristPosition(this.currentHand()) : null;
+      const camT = WorldCameraFinderProvider.getInstance().getTransform();
+      const cam = camT.getWorldPosition();
+      const cardW = this.cardWidthCm > 0 ? this.cardWidthCm : 8.4;
+      let right = camT.right;
+      right = new vec3(right.x, 0, right.z);
+      right = right.length > 0.001 ? right.normalize() : new vec3(1, 0, 0);
+
+      let target: vec3;
+      if (wrist !== null) {
+        this.lostSince = null;
+        this.docked = false;
+        // 右手：卡片在手腕左侧（卡片右边缘离手腕 wristSideOffsetCm）；左手：在右侧
+        const gap = this.wristSideOffsetCm >= 0 ? this.wristSideOffsetCm : 0;
+        const dx = this.currentHand() === 'right' ? -(gap + cardW) : gap;
+        target = wrist.add(right.uniformScale(dx)).add(new vec3(0, this.wristTopOffsetCm, 0));
+      } else {
+        if (this.lostSince === null) this.lostSince = now;
+        const limit = this.handLostSeconds >= 0 ? this.handLostSeconds : 0.5;
+        if (now - this.lostSince >= limit) this.docked = true;
+        if (!this.docked) return; // 未满 0.5 秒：保持当前位置
+        const anchor = !isNull(this.dockAnchor) ? this.dockAnchor : this.getSceneObject().getParent();
+        if (anchor === null || isNull(anchor)) {
+          print('[TipCardView] 警告：没有停靠点节点，卡片保持原位');
+          return;
+        }
+        target = anchor.getTransform().getWorldTransform().multiplyPoint(this.dockOffsetCm);
+      }
+      const t = this.getSceneObject().getTransform();
+      const cur = t.getWorldPosition();
+      // 指数平滑，减轻手腕抖动；初次或距离很远时直接到位
+      const far = target.sub(cur).length > 60;
+      const k = far ? 1 : 1 - Math.exp(-12 * getDeltaTime());
+      const pos = cur.add(target.sub(cur).uniformScale(k));
+      t.setWorldPosition(pos);
+      const toCam = cam.sub(pos);
+      if (toCam.length > 0.001) {
+        t.setWorldRotation(quat.lookAt(toCam.normalize(), vec3.up()));
+      }
+    } catch (e) {
+      print('[TipCardView] 错误：更新手腕卡位置失败：' + String(e));
+    }
+  }
+
+  /** preview 模式：挂在虚拟烙铁手柄一侧（v1 行为） */
+  private followIron(): void {
+    if (this.root === null || isNull(this.ironRoot)) return;
     try {
       const ironT = this.ironRoot.getTransform();
       // 手柄靠手一侧的定位点（世界坐标）
