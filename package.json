@@ -1,0 +1,18 @@
+{
+  "name": "soldersight-ar-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SolderSight AR 焊接助手(Snap SPECS Lens)",
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "fast-check": "^4.11.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
+  }
+}

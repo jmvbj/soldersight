@@ -1,0 +1,71 @@
+- !<AssetImportMetadata/8edeb755-dc61-4ebe-86a5-709249fd5584>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 8e2a1d79-a1fb-44e3-8417-d761a9615ff0
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 8e2a1d79-a1fb-44e3-8417-d761a9615ff0
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 48748f23-3854-42fc-8553-b22b31935db1
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/48748f23-3854-42fc-8553-b22b31935db1>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 1465dbbc-cd1f-4835-820c-a6f9e933be42
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    debugAutoInit: false
+    debugAutoPlay: false
+    debugExpertMode: false
+    debugIntervalS: false
+    debugPreComplete: false
+    labelEmCm: false
+    labelFont: false
+    overlayMaterial: false
+    planeMesh: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      overlayMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      labelFont: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      labelEmCm: 0.400000
+      debugAutoInit: true
+      debugExpertMode: false
+      debugAutoPlay: false
+      debugIntervalS: 1.200000
+      debugPreComplete: !<float> 0.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米的平面网格，用于所有矩形片"}'
+    - '// @input Asset.Material overlayMaterial {"hint":"OverlayMaterial：无光照、Normal 混合、depthWrite 关闭的材质，运行时为每个矩形片克隆"}'
+    - '// @input Asset.Font labelFont {"hint":"数值文字字体；留空使用默认字体"}'
+    - '// @input float labelEmCm = 0.32 {"hint":"数值文字的 em 高度（厘米）。简报默认约 0.5，可按截图调整"}'
+    - '// @input bool debugAutoInit = true {"hint":"调试：启动后自动用 board_data 建立叠加层并渲染（任务 7.1 接入 MainController 后关闭）"}'
+    - '// @input bool debugExpertMode {"hint":"调试：以老手模式渲染（显示全部焊盘）"}'
+    - '// @input bool debugAutoPlay {"hint":"调试：每隔数秒自动完成一个焊盘，用于检查闪绿与淡出"}'
+    - '// @input float debugIntervalS = 1.2 {"hint":"调试：自动完成的间隔（秒）"}'
+    - '// @input float debugPreComplete {"hint":"调试：启动时先预完成多少个焊盘（用于截图检查部分完成状态）"}'

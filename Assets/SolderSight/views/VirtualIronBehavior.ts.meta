@@ -1,0 +1,95 @@
+- !<AssetImportMetadata/6c949325-b756-4ad8-b8f1-fd1fbba2cf36>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 4da38600-8213-453a-a725-afb78fc3e603
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 4da38600-8213-453a-a725-afb78fc3e603
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 9ff5fa4f-ff55-49f1-9b9a-6ceda2d06e22
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/9ff5fa4f-ff55-49f1-9b9a-6ceda2d06e22>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 2135fce8-a5af-42bc-b85d-d0a44521e40d
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    barrelVisual: false
+    confirmHeightCm: false
+    confirmHost: false
+    confirmShowRadiusMm: false
+    confirmText: false
+    confirmWidthCm: false
+    debugDwell: false
+    debugLog: false
+    debugTargetU: false
+    debugTargetV: false
+    debugToleranceMm: false
+    dwellIndicator: false
+    enableConfirmButton: false
+    handleVisual: false
+    ironTip: false
+    tipVisual: false
+    virtualTable: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - virtualTable: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      ironTip: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      handleVisual: !<reference.RenderMeshVisual> 00000000-0000-0000-0000-000000000000
+      barrelVisual: !<reference.RenderMeshVisual> 00000000-0000-0000-0000-000000000000
+      tipVisual: !<reference.RenderMeshVisual> 00000000-0000-0000-0000-000000000000
+      confirmHost: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      enableConfirmButton: true
+      confirmShowRadiusMm: !<float> 8.000000
+      confirmWidthCm: 5.500000
+      confirmHeightCm: 2.400000
+      confirmText: Done
+      dwellIndicator: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      debugDwell: false
+      debugTargetU: 0.892500
+      debugTargetV: 0.562000
+      debugToleranceMm: 2.500000
+      debugLog: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input AssignableType_1 virtualTable {"hint":"VirtualTable：提供世界坐标 ↔ 板面坐标换算"}'
+    - '// @input SceneObject ironTip {"hint":"Iron_Tip：烙铁尖端点（空节点）"}'
+    - '// @input Component.RenderMeshVisual handleVisual {"hint":"手柄部分的 RenderMeshVisual（运行时克隆材质并上色）"}'
+    - '// @input Component.RenderMeshVisual barrelVisual {"hint":"金属杆部分的 RenderMeshVisual"}'
+    - '// @input Component.RenderMeshVisual tipVisual {"hint":"烙铁头部分的 RenderMeshVisual"}'
+    - '// @input SceneObject confirmHost {"hint":"后备确认按钮的宿主节点（与 IronRoot 同级），UIKit Button 在运行时挂到它上面"}'
+    - '// @input bool enableConfirmButton = true {"hint":"是否启用后备完成方式：靠近目标焊盘后出现大按钮，捏合确认完成"}'
+    - '// @input float confirmShowRadiusMm = 8 {"hint":"后备按钮出现的距离阈值（毫米）：烙铁尖到目标焊盘的距离小于等于该值时出现"}'
+    - '// @input float confirmWidthCm = 5.5 {"hint":"后备按钮宽度（厘米）"}'
+    - '// @input float confirmHeightCm = 2.4 {"hint":"后备按钮高度（厘米）"}'
+    - '// @input string confirmText = "Done" {"hint":"后备按钮文字"}'
+    - '// @input AssignableType_2 dwellIndicator {"hint":"（仅调试用）停留圆环；与 debugDwell 配合时由本脚本驱动其进度"}'
+    - '// @input bool debugDwell {"hint":"（仅调试用）开启后用 debugTargetU/V 作为目标焊盘，本脚本自己跑停留计时并驱动圆环；正式流程由 7.1 接管，默认关闭"}'
+    - '// @input float debugTargetU = 0.8925 {"hint":"（仅调试用）调试目标焊盘 U，默认为 R1 焊盘 1"}'
+    - '// @input float debugTargetV = 0.562 {"hint":"（仅调试用）调试目标焊盘 V"}'
+    - '// @input float debugToleranceMm = 2.5 {"hint":"（仅调试用）调试停留容差（毫米）"}'
+    - '// @input bool debugLog {"hint":"开启后每 0.5 秒输出一次烙铁尖板面坐标，并在启动时输出板角往返校验"}'

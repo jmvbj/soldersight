@@ -1,0 +1,62 @@
+- !<AssetImportMetadata/49593dbc-c74c-4b10-964f-047778e252c5>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 5a806079-a7c2-41de-9e21-a793cc9b0b88
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 5a806079-a7c2-41de-9e21-a793cc9b0b88
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 022638d9-0911-4dd2-96cf-d6401bc24356
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/022638d9-0911-4dd2-96cf-d6401bc24356>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 0be5d55b-13a7-476d-bcc5-a079651e694a
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    apiKey: false
+    enabled: false
+    endpointUrl: false
+    maxChars: false
+    model: false
+    timeoutSec: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - enabled: false
+      apiKey: ""
+      endpointUrl: "https://api.openai.com/v1/chat/completions"
+      model: gpt-4o-mini
+      timeoutSec: !<float> 4.000000
+      maxChars: !<float> 40.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input bool enabled {"hint":"总开关，默认关闭；关闭时 requestHint 直接返回空字符串"}'
+    - '// @input string apiKey {"hint":"OpenAI 兼容接口的密钥；留空表示未配置。不要提交到公开仓库"}'
+    - '// @input string endpointUrl = "https://api.openai.com/v1/chat/completions" {"hint":"聊天补全接口地址（OpenAI 兼容）"}'
+    - '// @input string model = "gpt-4o-mini" {"hint":"模型名称"}'
+    - '// @input float timeoutSec = 4 {"hint":"请求超时（秒），默认 4"}'
+    - '// @input float maxChars = 40 {"hint":"返回文字的最大字符数，默认 40"}'

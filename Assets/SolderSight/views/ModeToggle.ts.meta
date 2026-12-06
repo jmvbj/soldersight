@@ -1,0 +1,56 @@
+- !<AssetImportMetadata/e90c13b1-9abe-4f36-bd50-0bd0cf6b7d96>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> e1c88a34-a765-45e6-860c-7bf0d25bb360
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> e1c88a34-a765-45e6-860c-7bf0d25bb360
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> bc854293-0c51-4427-9846-77f95e53be6a
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/bc854293-0c51-4427-9846-77f95e53be6a>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 049a8891-e22d-4073-8fa1-aa62df4fa15e
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    debugLogChanges: false
+    font: false
+    switchHeightCm: false
+    switchWidthCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      switchWidthCm: !<float> 6.000000
+      switchHeightCm: 2.600000
+      debugLogChanges: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
+    - '// @input float switchWidthCm = 6 {"hint":"开关宽度（厘米）"}'
+    - '// @input float switchHeightCm = 2.6 {"hint":"开关高度（厘米）"}'
+    - '// @input bool debugLogChanges {"hint":"仅调试：每次模式变化都输出日志（默认关）"}'

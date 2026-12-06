@@ -1,0 +1,47 @@
+- !<AssetImportMetadata/87876419-2ae2-40c4-a4d2-1764f772fa52>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 179a8e26-39d2-46e2-9779-25dad13b9293
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 179a8e26-39d2-46e2-9779-25dad13b9293
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> f564b361-bd19-430f-8992-5a9753b93424
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/f564b361-bd19-430f-8992-5a9753b93424>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 7b2e1ee2-c74c-4a03-b238-a52bece337b7
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    boardRoot: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - boardRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input SceneObject boardRoot {"hint":"不缩放的板面根节点（原点为板子中心）"}'

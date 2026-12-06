@@ -1,0 +1,59 @@
+- !<AssetImportMetadata/034c232a-534d-4683-bb85-f8001abfe4cc>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> ecb3a937-96b1-4ef2-9777-ed0d09dec611
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> ecb3a937-96b1-4ef2-9777-ed0d09dec611
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 5ffe6879-678a-4121-86c4-8d9149c84076
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/5ffe6879-678a-4121-86c4-8d9149c84076>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 45781f8c-cc61-466c-9ef1-33586b38c3cc
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    debugDemo: false
+    planeMesh: false
+    ringMaterial: false
+    ringRadiusCm: false
+    ringThicknessCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      ringMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      ringRadiusCm: 0.320000
+      ringThicknessCm: 0.100000
+      debugDemo: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米平面网格，用于圆环分段"}'
+    - '// @input Asset.Material ringMaterial {"hint":"OverlayMaterial：无光照、Normal 混合的材质，运行时克隆"}'
+    - '// @input float ringRadiusCm = 0.32 {"hint":"圆环半径（厘米，中心线），默认 0.32 即约 6.4 毫米直径"}'
+    - '// @input float ringThicknessCm = 0.1 {"hint":"圆环线宽（厘米）"}'
+    - '// @input bool debugDemo {"hint":"仅调试：开启后进度自动循环 0→1，演示圆环外观；默认关闭"}'

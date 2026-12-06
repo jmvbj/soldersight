@@ -1,0 +1,53 @@
+- !<AssetImportMetadata/a9e88303-3abe-45e5-bcfe-c15957087cfb>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 28e25775-33f8-4456-8150-58718ece7ebe
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 28e25775-33f8-4456-8150-58718ece7ebe
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 52209ec5-289e-4c0c-bb4c-626151103a7c
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/52209ec5-289e-4c0c-bb4c-626151103a7c>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: b45308ab-ee7f-4098-8b0a-2f930c256b9f
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    debugShow: false
+    debugTotal: false
+    font: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      debugShow: false
+      debugTotal: !<float> 24.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
+    - '// @input bool debugShow {"hint":"仅调试：启动即显示提示，演示完请关回（默认关）"}'
+    - '// @input float debugTotal = 24 {"hint":"仅调试：debugShow 使用的元件总数"}'

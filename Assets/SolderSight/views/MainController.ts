@@ -1,0 +1,474 @@
+// MainController：SolderSight 主控制脚本，把各视图组件与纯逻辑接成完整流程（任务 7.1）
+// 对应需求 1.3、1.4、4.3、5.1、5.7、6.3、6.5、6.6、7.4，流程以 devpost/design-brief.md 的完成标准 1~6 为准。
+//
+// 流程：
+//   1. 启动：校验板子数据与焊接建议数据（失败时输出文件名与原因，并禁用扫描按钮宿主）；
+//      创建 StepState（新手模式）；叠加层先 initialize 后隐藏；模式开关、进度条、提示卡、
+//      完成提示、停留环在扫描完成前隐藏。叠加层由本脚本在 OnStartEvent 中初始化，
+//      因此 ScanAnimation 不会再自行 initialize + render(createState)，也就不会出现第二份状态。
+//   2. 扫描完成：显示叠加层（render 当前状态）与模式开关；新手模式显示进度条；设置第一个目标。
+//   3. 每帧：烙铁已抓取且在板面内时，计算烙铁尖到当前目标焊盘的三维距离（毫米）并调用 tickDwell；
+//      未抓取或离板时距离按 Infinity 处理，停留清零。停留完成 → completePad → 叠加层闪绿并刷新
+//      → 更新进度、提示卡、烙铁目标、停留环。
+//   4. 后备："Done" 按钮（VirtualIronBehavior.onConfirm）等同于完成当前焊盘。
+//   5. 模式切换：setMode 保留完成状态，刷新叠加层与进度条可见性。
+//      老手模式点选目标的简化实现：OverlayView 没有点选接口，因此改为"已抓取的烙铁尖进入任意
+//      未完成焊盘的容差范围、且已离开当前目标范围时，自动把该焊盘设为目标"（selectTarget）。
+//   6. 全部完成（isAllDone）：隐藏停留环、提示卡、进度条，显示完成提示，清除烙铁目标。
+//
+// 场景要求：本脚本挂在场景根部的 SolderSightMain 节点上，所有 @input 在场景中连接。
+// 生命周期：onAwake 只绑定事件；读取数据、订阅事件、操作其它组件都在 OnStartEvent 之后。
+// 所有 catch 均输出日志，不吞错误。
+
+import { Board, Component as BoardComponent, Dwell, Mode, PadRef, StepState } from '../logic/types';
+import { BoardRepository, TipsRepository } from '../logic/repository';
+import { completePad, createState, isAllDone, padKey, selectTarget, setMode } from '../logic/stepController';
+import { createDwell, tickDwell } from '../logic/dwellTracker';
+import { boardData } from '../data/board_data';
+import { tipsData } from '../data/tips_data';
+import { BOARD_SIZE_MM } from './VirtualTable';
+import { OverlayView } from './OverlayView';
+import { ScanAnimation } from './ScanAnimation';
+import { ModeToggle } from './ModeToggle';
+import { ProgressBarView } from './ProgressBarView';
+import { VirtualIronBehavior } from './VirtualIronBehavior';
+import { DwellIndicator } from './DwellIndicator';
+import { TipCardView } from './TipCardView';
+import { CompletionBanner } from './CompletionBanner';
+
+const TAG = '[MainController]';
+
+/** 焊盘中心在板面上的毫米坐标（原点在贴图左上角，与 VirtualIronBehavior 同一坐标系） */
+interface PadPos {
+  xMm: number;
+  yMm: number;
+}
+
+/** 只读状态快照，供 LEAF 场景断言 */
+export interface MainSnapshot {
+  ready: boolean;
+  scanned: boolean;
+  finished: boolean;
+  mode: Mode;
+  doneCount: number;
+  total: number;
+  /** 当前目标 "位号:焊盘号"，无则 null */
+  current: string | null;
+  currentRef: string | null;
+}
+
+@component
+export class MainController extends BaseScriptComponent {
+  @input
+  @hint('BoardRoot/ScanController 上的 ScanAnimation')
+  scan: ScanAnimation;
+
+  @input
+  @hint('BoardRoot/OverlayRoot 上的 OverlayView')
+  overlay: OverlayView;
+
+  @input
+  @hint('BoardRoot/ModeToggle 上的 ModeToggle')
+  modeToggle: ModeToggle;
+
+  @input
+  @hint('BoardRoot/ProgressBar 上的 ProgressBarView')
+  progressBar: ProgressBarView;
+
+  @input
+  @hint('VirtualTable/IronRoot 上的 VirtualIronBehavior')
+  iron: VirtualIronBehavior;
+
+  @input
+  @hint('BoardRoot/DwellIndicator 上的 DwellIndicator')
+  dwellIndicator: DwellIndicator;
+
+  @input
+  @hint('VirtualTable/TipCard 上的 TipCardView')
+  tipCard: TipCardView;
+
+  @input
+  @hint('BoardRoot/CompletionBanner 上的 CompletionBanner')
+  banner: CompletionBanner;
+
+  @input
+  @allowUndefined
+  @hint('BoardRoot/ScanButton：数据加载失败时禁用该节点，使扫描按钮保持不可用')
+  scanButtonHost: SceneObject;
+
+  @input
+  @hint('停留判定容差（毫米）：烙铁尖到目标焊盘中心的三维距离不超过该值才累计停留')
+  toleranceMm: number = 2.5;
+
+  @input
+  @hint('停留完成阈值（秒）')
+  dwellThresholdS: number = 1.5;
+
+  @input
+  @hint('仅调试：扫描完成后一次性完成全部焊盘，用于验证完成提示；验证后请关回（默认关）')
+  debugCompleteAll: boolean = false;
+
+  private state: StepState | null = null;
+  private board: Board | null = null;
+  private padPos: Map<string, PadPos> = new Map();
+  private componentByRef: Map<string, BoardComponent> = new Map();
+  private dwell: Dwell = createDwell();
+  private scanned: boolean = false;
+  private finished: boolean = false;
+  private failed: boolean = false;
+  /** 提示卡当前显示的元件位号，避免同一元件内换焊盘时重复刷新 */
+  private shownRef: string | null = null;
+
+  onAwake(): void {
+    // onAwake 只绑定事件，不访问其它组件
+    this.createEvent('OnStartEvent').bind(() => this.onStart());
+    this.createEvent('UpdateEvent').bind(() => this.onUpdate());
+  }
+
+  // ---------- 启动 ----------
+
+  private onStart(): void {
+    try {
+      this.start();
+    } catch (e) {
+      this.fail('启动失败：' + String(e));
+    }
+  }
+
+  private start(): void {
+    if (!this.checkInputs()) {
+      this.fail('必需的 @input 未连接');
+      return;
+    }
+
+    // 1) 加载并校验数据（JSON 资源加载不可用，使用后备模块 board_data.ts / tips_data.ts）
+    try {
+      BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(TAG + ' ' + m) });
+    } catch (e) {
+      this.fail('板子数据加载失败（board_data.ts）：' + String(e));
+      return;
+    }
+    try {
+      TipsRepository.fromObject('tips_data.ts', tipsData, { logger: (m) => print(TAG + ' ' + m) });
+    } catch (e) {
+      // 焊接建议缺失不影响主流程：提示卡会降级为只显示数值
+      print(TAG + ' 错误：焊接建议数据加载失败（tips_data.ts），提示卡将降级显示：' + String(e));
+    }
+    this.board = boardData;
+    this.indexBoard(boardData);
+
+    // 2) 初始状态：新手模式
+    this.state = createState(boardData);
+
+    // 3) 叠加层：先初始化再隐藏，ScanAnimation 发现已就绪就不会自行建立
+    this.overlay.initialize(boardData);
+    if (!this.overlay.isReady()) {
+      this.fail('叠加层初始化失败');
+      return;
+    }
+    this.overlay.setVisible(false);
+
+    // 4) 其它视图在扫描完成前隐藏
+    this.modeToggle.setVisible(false);
+    this.modeToggle.setMode(this.state.mode);
+    this.progressBar.setVisible(false);
+    this.progressBar.setProgress(0, this.state.order.length);
+    this.tipCard.hide();
+    this.banner.hide();
+    this.dwellIndicator.hide();
+    this.iron.clearTarget();
+
+    // 5) 订阅事件
+    this.scan.onScanComplete.add(() => this.guard('onScanComplete', () => this.handleScanComplete()));
+    this.modeToggle.onModeChanged.add((m: Mode) => this.guard('onModeChanged', () => this.handleModeChanged(m)));
+    this.iron.onConfirm.add(() => this.guard('onConfirm', () => this.handleConfirm()));
+
+    print(
+      TAG + ' 就绪：元件 ' + boardData.components.length + ' 个，焊盘 ' + this.state.order.length +
+        ' 个，容差 ' + this.toleranceMm + ' mm，停留 ' + this.dwellThresholdS + ' s',
+    );
+  }
+
+  private checkInputs(): boolean {
+    const missing: string[] = [];
+    if (isNull(this.scan)) missing.push('scan');
+    if (isNull(this.overlay)) missing.push('overlay');
+    if (isNull(this.modeToggle)) missing.push('modeToggle');
+    if (isNull(this.progressBar)) missing.push('progressBar');
+    if (isNull(this.iron)) missing.push('iron');
+    if (isNull(this.dwellIndicator)) missing.push('dwellIndicator');
+    if (isNull(this.tipCard)) missing.push('tipCard');
+    if (isNull(this.banner)) missing.push('banner');
+    if (missing.length > 0) {
+      print(TAG + ' 错误：未连接的输入：' + missing.join(', '));
+      return false;
+    }
+    return true;
+  }
+
+  /** 启动失败：输出原因，扫描按钮保持不可用，主流程不再运行 */
+  private fail(reason: string): void {
+    this.failed = true;
+    print(TAG + ' 错误：' + reason + '；扫描按钮保持不可用');
+    try {
+      if (!isNull(this.scanButtonHost)) this.scanButtonHost.enabled = false;
+    } catch (e) {
+      print(TAG + ' 错误：禁用扫描按钮失败：' + String(e));
+    }
+  }
+
+  private indexBoard(board: Board): void {
+    this.padPos = new Map();
+    this.componentByRef = new Map();
+    for (const c of board.components) {
+      this.componentByRef.set(c.ref, c);
+      for (const p of c.pads) {
+        this.padPos.set(padKey({ ref: c.ref, padId: p.id }), { xMm: p.u * BOARD_SIZE_MM, yMm: p.v * BOARD_SIZE_MM });
+      }
+    }
+  }
+
+  /** 事件回调统一包装：异常输出日志，不向引擎抛出 */
+  private guard(name: string, fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      print(TAG + ' 错误：' + name + ' 处理失败：' + String(e));
+    }
+  }
+
+  // ---------- 事件处理 ----------
+
+  private handleScanComplete(): void {
+    if (this.failed || this.state === null) return;
+    this.scanned = true;
+    const s = this.state;
+    this.overlay.setVisible(true);
+    this.overlay.render(s);
+    this.modeToggle.setMode(s.mode);
+    this.modeToggle.setVisible(true);
+    this.refreshProgress();
+    this.progressBar.setVisible(s.mode === 'beginner');
+    this.applyTarget(true);
+    print(TAG + ' 扫描完成：叠加层与模式开关已显示，当前目标 ' + this.describe(s.current));
+
+    if (this.debugCompleteAll) {
+      this.debugFinishAll();
+    }
+  }
+
+  private handleModeChanged(mode: Mode): void {
+    if (this.failed || this.state === null) return;
+    this.state = setMode(this.state, mode);
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    if (this.scanned) {
+      this.overlay.render(this.state);
+      this.progressBar.setVisible(mode === 'beginner' && !this.finished);
+    }
+    print(TAG + ' 模式切换为 ' + mode + '，已完成 ' + this.state.done.size + ' / ' + this.state.order.length + '，目标 ' + this.describe(this.state.current));
+  }
+
+  private handleConfirm(): void {
+    if (this.failed || !this.scanned || this.finished) return;
+    print(TAG + ' 后备确认：完成当前焊盘');
+    this.completeCurrent();
+  }
+
+  // ---------- 每帧 ----------
+
+  private onUpdate(): void {
+    if (this.failed || !this.scanned || this.finished || this.state === null) return;
+    try {
+      this.tick();
+    } catch (e) {
+      print(TAG + ' 错误：每帧更新失败：' + String(e));
+    }
+  }
+
+  private tick(): void {
+    const dt = Math.min(0.1, getDeltaTime());
+    const tip = this.iron.getTip();
+    const active = this.iron.isGrabbed() && tip !== null && tip.inside;
+
+    if (active && this.state !== null && this.state.mode === 'expert') {
+      this.selectByProximity();
+    }
+
+    const s = this.state;
+    if (s === null || s.current === null) return;
+    const pos = this.padPos.get(padKey(s.current));
+    let dist = Infinity;
+    if (active && pos !== undefined) {
+      dist = this.iron.distanceToMm(pos.xMm, pos.yMm);
+    }
+
+    const r = tickDwell(this.dwell, dt, dist, this.toleranceMm, this.dwellThresholdS);
+    this.dwell = r.dwell;
+    if (r.completed) {
+      this.dwellIndicator.hide();
+      this.completeCurrent();
+    } else {
+      this.dwellIndicator.setProgress(this.dwellThresholdS > 0 ? this.dwell.elapsed / this.dwellThresholdS : 0);
+    }
+  }
+
+  /**
+   * 老手模式的简化点选：烙铁尖已离开当前目标范围，且进入某个未完成焊盘的容差范围时，
+   * 把距离最近的那个焊盘设为目标（selectTarget）。烙铁尖仍在当前目标范围内时不切换，避免密集焊盘间抖动。
+   */
+  private selectByProximity(): void {
+    const s = this.state;
+    if (s === null) return;
+    if (s.current !== null) {
+      const cp = this.padPos.get(padKey(s.current));
+      if (cp !== undefined && this.iron.distanceToMm(cp.xMm, cp.yMm) <= this.toleranceMm) return;
+    }
+    let best: PadRef | null = null;
+    let bestD = Infinity;
+    for (const p of s.order) {
+      const k = padKey(p);
+      if (s.done.has(k)) continue;
+      const pp = this.padPos.get(k);
+      if (pp === undefined) continue;
+      const d = this.iron.distanceToMm(pp.xMm, pp.yMm);
+      if (d <= this.toleranceMm && d < bestD) {
+        best = p;
+        bestD = d;
+      }
+    }
+    if (best === null) return;
+    const next = selectTarget(s, best);
+    if (next === s) return;
+    this.state = next;
+    this.overlay.render(next);
+    this.applyTarget(false);
+    print(TAG + ' 老手模式：自动选中目标 ' + this.describe(best));
+  }
+
+  // ---------- 完成与刷新 ----------
+
+  /** 完成当前目标焊盘并刷新所有视图 */
+  private completeCurrent(): void {
+    const s = this.state;
+    if (s === null || s.current === null) return;
+    const done = s.current;
+    const key = padKey(done);
+    const next = completePad(s, done);
+    if (next === s) {
+      print(TAG + ' 警告：completePad 未改变状态（' + key + '）');
+      return;
+    }
+    this.state = next;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    this.overlay.onPadCompleted(key);
+    this.overlay.render(next);
+    this.refreshProgress();
+    print(
+      TAG + ' 焊盘完成 ' + key + '，进度 ' + next.done.size + ' / ' + next.order.length + '，下一目标 ' + this.describe(next.current),
+    );
+
+    if (isAllDone(next)) {
+      this.handleAllDone();
+    } else {
+      this.applyTarget(false);
+    }
+  }
+
+  private refreshProgress(): void {
+    if (this.state === null) return;
+    this.progressBar.setProgress(this.state.done.size, this.state.order.length);
+  }
+
+  /** 把当前目标同步给停留环、烙铁和提示卡；force 为 true 时强制刷新提示卡 */
+  private applyTarget(force: boolean): void {
+    const s = this.state;
+    if (s === null) return;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    const cur = s.current;
+    if (cur === null) {
+      this.iron.clearTarget();
+      this.tipCard.hide();
+      this.shownRef = null;
+      return;
+    }
+    const pos = this.padPos.get(padKey(cur));
+    if (pos === undefined) {
+      print(TAG + ' 错误：找不到焊盘坐标 ' + padKey(cur));
+      this.iron.clearTarget();
+    } else {
+      this.iron.setTargetMm(pos.xMm, pos.yMm);
+      this.dwellIndicator.setTargetMm(pos.xMm, pos.yMm);
+    }
+    if (force || this.shownRef !== cur.ref) {
+      const comp = this.componentByRef.get(cur.ref);
+      if (comp === undefined) {
+        print(TAG + ' 错误：找不到元件 ' + cur.ref);
+        this.tipCard.hide();
+        this.shownRef = null;
+      } else {
+        this.tipCard.showFor(comp);
+        this.shownRef = cur.ref;
+      }
+    }
+  }
+
+  private handleAllDone(): void {
+    this.finished = true;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    this.tipCard.hide();
+    this.shownRef = null;
+    this.progressBar.setVisible(false);
+    this.iron.clearTarget();
+    const total = this.board !== null ? this.board.components.length : 0;
+    this.banner.show(total);
+    print(TAG + ' 全部完成：完成提示已显示（All ' + total + ' soldered）');
+  }
+
+  /** 仅调试：一次性完成全部焊盘 */
+  private debugFinishAll(): void {
+    let s = this.state;
+    if (s === null) return;
+    print(TAG + ' 调试：debugCompleteAll 已开启，一次性完成全部焊盘（验证后请关回）');
+    for (const p of s.order) {
+      s = completePad(s, p);
+      this.overlay.onPadCompleted(padKey(p));
+    }
+    this.state = s;
+    this.overlay.render(s);
+    this.refreshProgress();
+    if (isAllDone(s)) {
+      this.handleAllDone();
+    } else {
+      print(TAG + ' 错误：调试完成全部焊盘后 isAllDone 仍为 false');
+    }
+  }
+
+  /** 只读：当前流程状态快照（供 LEAF 场景断言，不改变任何状态） */
+  getSnapshot(): MainSnapshot {
+    const s = this.state;
+    return {
+      ready: !this.failed && s !== null,
+      scanned: this.scanned,
+      finished: this.finished,
+      mode: s !== null ? s.mode : 'beginner',
+      doneCount: s !== null ? s.done.size : 0,
+      total: s !== null ? s.order.length : 0,
+      current: s !== null && s.current !== null ? s.current.ref + ':' + s.current.padId : null,
+      currentRef: s !== null && s.current !== null ? s.current.ref : null,
+    };
+  }
+
+  /** 只读：焊盘中心的板面毫米坐标，未知焊盘返回 null（供 LEAF 把烙铁移到目标焊盘） */
+  getPadMm(ref: string, padId: string): { xMm: number; yMm: number } | null {
+    const p = this.padPos.get(padKey({ ref, padId }));
+    return p === undefined ? null : { xMm: p.xMm, yMm: p.yMm };
+  }
+
+  private describe(p: PadRef | null): string {
+    return p === null ? '无' : p.ref + ':' + p.padId;
+  }
+}

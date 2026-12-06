@@ -1,0 +1,95 @@
+- !<AssetImportMetadata/aeadf396-7ca7-4a8a-9e50-d600770373df>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 305f5926-d31e-4556-9b36-ccbb54a6377d
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 305f5926-d31e-4556-9b36-ccbb54a6377d
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 8fa74a50-60da-4843-abee-1b0fee974b42
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/8fa74a50-60da-4843-abee-1b0fee974b42>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: e5225a27-9d78-4bf8-9994-1525c3ada6ce
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    aiHintService: false
+    anchorAlongHandleCm: false
+    bgMaterial: false
+    bodyEmCm: false
+    cardWidthCm: false
+    debugRef: false
+    debugShow: false
+    font: false
+    ironBehavior: false
+    ironRoot: false
+    maxPoints: false
+    nearHeightMm: false
+    nearMarginMm: false
+    planeMesh: false
+    sideOffsetCm: false
+    titleEmCm: false
+    topOffsetCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - ironRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      ironBehavior: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      aiHintService: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      bgMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      cardWidthCm: 8.400000
+      bodyEmCm: 0.500000
+      titleEmCm: 0.800000
+      maxPoints: !<float> 2.000000
+      anchorAlongHandleCm: !<float> 6.000000
+      sideOffsetCm: 2.600000
+      topOffsetCm: !<float> 3.000000
+      nearMarginMm: !<float> 40.000000
+      nearHeightMm: !<float> 80.000000
+      debugShow: false
+      debugRef: R1
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input SceneObject ironRoot {"hint":"IronRoot：烙铁根节点（局部 +Y 为手柄方向），提示卡以它为基准定位"}'
+    - '// @input AssignableType_1 ironBehavior {"hint":"可选：VirtualIronBehavior，用于自动判断烙铁是否靠近板子"}'
+    - '// @input AssignableType_2 aiHintService {"hint":"可选：AiHintService；无内容或失败时 AI_Hint 行隐藏"}'
+    - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米平面网格，用于底板"}'
+    - '// @input Asset.Material bgMaterial {"hint":"OverlayMaterial：无光照、Normal 混合的材质，运行时克隆给底板"}'
+    - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
+    - '// @input float cardWidthCm = 7.2 {"hint":"卡片宽度（厘米），7~9 之间，默认 8.4"}'
+    - '// @input float bodyEmCm = 0.46 {"hint":"正文字高（厘米），默认 0.5，45 厘米处可读"}'
+    - '// @input float titleEmCm = 0.7 {"hint":"标题（数值）字高（厘米）"}'
+    - '// @input float maxPoints = 2 {"hint":"最多显示几条防虚焊要点，默认 2（卡片不宜过高）"}'
+    - '// @input float anchorAlongHandleCm = 6 {"hint":"定位点在手柄上的位置：IronRoot 局部 Y（厘米），手柄靠手一侧约 3.5~8.5，默认 6"}'
+    - '// @input float sideOffsetCm = 2.6 {"hint":"卡片左边缘到手柄轴线的水平距离（厘米），默认 2.6"}'
+    - '// @input float topOffsetCm = 3 {"hint":"卡片上边缘高出定位点的距离（厘米），默认 3.0；需低于 Done 按钮下沿"}'
+    - '// @input float nearMarginMm = 40 {"hint":"靠近板子判断：烙铁尖在板面范围外扩多少毫米内算靠近，默认 40"}'
+    - '// @input float nearHeightMm = 80 {"hint":"靠近板子判断：烙铁尖离板面高度上限（毫米），默认 80"}'
+    - '// @input bool debugShow {"hint":"仅调试：启动即显示 debugRef 的提示卡并忽略靠近判断，演示完请关回（默认关）"}'
+    - '// @input string debugRef = "R1" {"hint":"仅调试：debugShow 使用的元件位号，默认 R1；D2 可验证极性行"}'

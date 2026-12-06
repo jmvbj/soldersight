@@ -1,0 +1,56 @@
+- !<AssetImportMetadata/58e7f04d-f8c2-4dbc-8739-2ece1a19ce37>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 64d8ef9d-b988-4062-95b4-f380e36c2476
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 64d8ef9d-b988-4062-95b4-f380e36c2476
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> f3aa1f01-da60-4194-885e-6f1e015c92ed
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/f3aa1f01-da60-4194-885e-6f1e015c92ed>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 93f3d0e9-b692-4415-9cbc-0f64d0b91853
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    barHeightCm: false
+    barWidthCm: false
+    debugShow: false
+    font: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      barWidthCm: !<float> 5.000000
+      barHeightCm: 0.600000
+      debugShow: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
+    - '// @input float barWidthCm = 5 {"hint":"进度条宽度（厘米），默认与板子同宽 5"}'
+    - '// @input float barHeightCm = 0.6 {"hint":"进度条高度（厘米）"}'
+    - '// @input bool debugShow {"hint":"仅调试：启动即显示示例进度，演示完请关回（默认关）"}'

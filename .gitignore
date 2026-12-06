@@ -1,0 +1,48 @@
+# BEGIN Lens Studio managed Agents-Docs block
+.mcp.json
+.cursor/mcp.json
+.vscode/mcp.json
+.codex/config.toml
+.claude/settings.local.json
+ls-live-instance.json
+ls-live-instance.json.tmp
+# END Lens Studio managed Agents-Docs block
+
+# ===== SolderSight 规则 =====
+# 源 PCB 设计文件(不入库,需求 2.10、11.8)
+esp.kicad_pcb
+*.kicad_pcb
+*.kicad_pcb-bak
+
+# 依赖与构建产物
+node_modules/
+coverage/
+dist/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+.venv/
+venv/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+
+# MCP 令牌配置(含 Bearer token,不入库)
+.kiro/settings/mcp.json
+.mcp.json
+
+
+# Added by Lens Studio (LEAF plugin)
+leaf_plugin_settings.json
+
+# ===== 提交前追加:私钥、锁文件、第三方技能副本、失效链接 =====
+spk_debug_key.pem
+*.pem
+*.esproj.*.lock
+agent/
+.agents/
+.claude/
