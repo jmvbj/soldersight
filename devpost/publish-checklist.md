@@ -101,7 +101,7 @@
 | 1 | 生产签名密钥未入库：`*.pem` 已在 `.gitignore`，`spk_debug_key.pem` 被忽略，不得提交；不得在任何文档或日志里出现密钥内容 | `.gitignore` 含 `*.pem` 与 `spk_debug_key.pem` | 已具备（提交前仍需 `git status` 复核） |
 | 2 | 代码与场景中无密钥：`AiHintService.apiKey` 脚本默认值为空串；场景序列化数据里也必须为空（需在 Lens Studio 检查器中确认该输入框为空） | 脚本默认空 | 脚本已具备；场景值【需发布前人工核对】 |
 | 3 | AI 模块默认关闭：`AiHintService.enabled` 默认 `false`，且 `apiKey` 为空时不会发请求 | 脚本默认 `false` | 脚本已具备；场景值【需核对】 |
-| 4 | 云端配置默认为空的 example：云端加载的服务地址、访问密钥等字段只放 example/空值，不含真实地址或匿名密钥；README 中示例使用占位符 | 任务 21~23 进行中 | 【需在任务 21~23 完成后复核】 |
+| 4 | 云端配置默认为空的 example：云端加载的服务地址、访问密钥等字段只放 example/空值，不含真实地址或匿名密钥；README 中示例使用占位符 | 任务 21~23 已完成 | 【需在任务 21~23 完成后复核】 |
 | 5 | 调试开关全部默认关闭：`CompletionBanner.debugShow`、`ProgressBarView.debugShow`、`MainController.debugCompleteAll`、`ModeToggle.debugLogChanges`、`InputService.debugLog`、`PreviewInput.debugLog`、`DwellIndicator.debugDemo`、`VirtualIronBehavior.debugDwell/debugLog`、`OverlayView.debugExpertMode/debugAutoPlay/debugPreComplete`（=0）等 | 脚本默认值均为关；但 **`OverlayView.debugAutoInit` 脚本默认值为 `true`**（注释说明在接入 MainController 后关闭） | 【需核对场景中该开关已关闭，或确认 MainController 接管后不重复初始化】 |
 | 6 | 场景里各脚本输入的实际值与脚本默认值一致（调试开关在检查器中可被改成开） | 未核对 | 【需发布前人工核对】 |
 | 7 | 不使用相机帧：确认没有脚本、材质或渲染目标读取 `Device Camera Texture`，权限说明按"无相机"填写 | 资产存在，代码中未检索到相机帧读取 | 【需在发布前再核对场景引用】 |

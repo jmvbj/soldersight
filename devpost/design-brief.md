@@ -95,3 +95,32 @@ This part is for you, after CLAD finishes.
 5. **Label what you know.** Write "logic proven" next to anything the tests and preview show working, and "feel unproven" next to anything only real glasses could tell you (comfort over time, real hand tracking, real recognition).
 6. **Fix with design notes, not code.** Tell your agent what to change in design terms, for example: "Move the step card 15 cm lower and next to the pan. Make the Next button twice as big. Re-run the tests." If a fix takes under a minute, like nudging a panel, do it yourself in the scene.
 7. **Submit.** Record a video under 3 minutes of your Lens in the preview, public on YouTube. Make your repo public with your Lens Studio project and this `devpost/` folder. Details are on the hackathon site: https://learn-specs.devpost.com/resources
+
+## v2 变更
+<!-- 本节为 v2 追加,原简报各段保持原样不改。只记录已实现的内容,依据实际代码与 Assets/SolderSight/tests/leaf/RESULTS.md。 -->
+
+v2 把 v1 演示升级为可用于任意 KiCad 板的版本。下面每一条都以实际代码为准;原文中被 v2 改变的决定在对应条目里标明"v2 中已被替代",原文不改。
+
+### 已实现
+- **任意 KiCad 板:** 由 Edge.Cuts 板框决定尺寸与外形,支持正面/背面,每块板有 `board_id`。不再固定为 50×50 mm 背面板。
+- **中英双语:** 焊接建议提供英文和中文。
+- **两角点对齐(替代 "Scan board" 按钮):** 用户依次指出板子的两个角点。真机用 WorldQuery 命中桌面,预览器命中虚拟桌面。对齐后做缩放校验,比例须在 0.90~1.10 之间。对齐结果由 AnchorModule 保存与恢复,并有 Re-align 重新对齐。**原简报中的 "Scan board" 按钮与扫描动画:v2 中已被替代。**
+- **Next/Back 推进与撤销:** 真机上以 Next/Back 按钮为主输入,可前进也可撤销。虚拟烙铁停留判定只在预览器启用。老手模式下点选焊盘。**原简报中"只用虚拟烙铁停留约 1.5 秒推进":v2 中已被替代。**
+- **加色显示友好的显示方式:** 去掉暗色遮罩,改用亮色描边和亮点标记当前焊盘。文字字高 5 mm,在 0.42 m 观看距离下最小 4.4 mm。**原简报风险项中的"方案 B 半透明暗色遮罩":v2 中已被替代**(暗色在加色显示器上不可见)。
+- **跨会话保存:** 进度、模式、设置按板子分别保存,下次打开同一块板可恢复。
+- **设置面板:** 语言(en/zh)、左右手、是否显示位号。位号默认仍不显示,可在设置里打开(原简报"不显示位号"为默认行为,未变)。
+- **提示卡位置:** 真机上挂在握烙铁那只手的手腕旁;手丢失 0.5 s 后停靠在板子边缘。
+- **板子选择与云端加载:** 板子选择器、运行时换板;用云端短码加载板子,数据源可为 Supabase 或 HTTPS;预览器用 Mock 源,预设短码 DEMK23。
+- **浏览器上传页:** 在浏览器本地解析 `.kicad_pcb`,不上传源文件,只上传生成的板子数据;附 Supabase SQL。
+- **交付材料:** README(中英文)、一键脚本、发布材料清单。
+
+### 验证状态
+- pytest 36 项通过;jest 118 项通过。
+- LEAF 共 11 个场景,10 个通过。`solder-ik-reach` 为已知限制:在 IK 虚拟手下,SettingsPanel 的语言按钮和 ModeSwitch 不可达。原因【推测/需验证】:出手时这些控件不在视野内。真机上是否可达:feel unproven。
+- logic proven:对齐、Next/Back、模式切换保留进度、跨会话恢复、全部完成流程、提示卡跟随(均有通过的 LEAF 场景或 Jest 测试)。
+- feel unproven:手腕卡的舒适度与遮挡、字高 5 mm 的真机可读性、真机 WorldQuery 对齐、Next/Back 的真机手感、设置面板在真机上的可达性。
+
+### 仍未做
+- 相机识别 PCB。
+- 追踪真实烙铁。
+- 语音命令。

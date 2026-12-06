@@ -113,7 +113,7 @@ const ACTIVE_BOARD_ID = 'esp-50';
 2. In Lens Studio, use **Send to Spectacles** (push lens) for the connected device.
 3. Allow the permissions the Lens asks for (surface detection / WorldQuery, spatial anchors, hand tracking; network access only if you configure cloud loading).
 
-Publishing the Lens to the Lens Explorer is out of scope here; see `devpost/publish-checklist.md` (in progress).
+Publishing the Lens to the Lens Explorer is out of scope here; see `devpost/publish-checklist.md`.
 
 ## 4. Using the Lens
 
@@ -191,9 +191,7 @@ LEAF scene results in the Lens Studio preview are recorded in `Assets/SolderSigh
 - The upload tool (section 9) does not upload the `.kicad_pcb` file either, only the generated board data.
 - Secrets: never commit tokens or keys. `Assets/SolderSight/config/remote_config.local.ts` is git-ignored; only `remote_config.example.ts` (empty values) is tracked.
 
-## 9. Cloud loading and Upload Tool (in progress)
-
-This part is under development (tasks 21 to 23). The design is described here so you know what to expect; behavior may change until those tasks are finished.
+## 9. Cloud loading and Upload Tool
 
 **Goal:** load a board in the running Lens by typing a 6-character short code, without rebuilding the Lens.
 
@@ -208,9 +206,16 @@ This part is under development (tasks 21 to 23). The design is described here so
 
 1. Copy `Assets/SolderSight/config/remote_config.example.ts` to `Assets/SolderSight/config/remote_config.local.ts` (the setup script does this when the file is missing).
 2. Fill in your own values (provider, base URL, anonymous key or URL template). Do not commit this file; it is git-ignored.
-3. Fallback: if Lens Studio cannot handle a missing `remote_config.local.ts`, the design falls back to an empty-valued file kept out of git changes with `git update-index --skip-worktree`. This is still being verified; the README will be updated when task 22 settles it.
+3. How it is loaded: the Lens first tries `require` on `remote_config.local.ts`; if that fails (file missing or fields incomplete) it falls back to `remote_config.example.ts` (all values empty, meaning "not configured"). If `remote_config.local.ts` does not exist, the Lens Studio build log shows one line "Failed to resolve dependency ... remote_config.local.ts". This is expected and harmless.
 
-**Upload Tool** (`tools/web/uploader/`, in progress): a static web page that runs without a server.
+**Upload Tool** (`tools/web/uploader/`, done): a static web page that runs without a server. Files in this folder:
+
+- `index.html`: the page.
+- `uploader.js`: page logic (connection settings, upload, short code).
+- `parser.js`: browser-side `.kicad_pcb` parser (same output as the Python Parser; the source file is not uploaded).
+- `schema.sql`: Supabase table and row-level security policies.
+- `selfcheck.js`: self-check of `uploader.js` with a mock fetch, no network. Run `node tools/web/uploader/selfcheck.js [extra .kicad_pcb paths]`.
+- `node_check.js`: Node command-line wrapper of `parser.js`, used for consistency comparison with the Python Parser. Reads a `.kicad_pcb` from stdin and prints Board_Data JSON, e.g. `node tools/web/uploader/node_check.js B.Cu < board.kicad_pcb`.
 
 1. Create a Supabase project and run `tools/web/uploader/schema.sql` (table `boards`, row-level security allows only anonymous `select` and `insert`, no `update` or `delete`).
 2. Open `tools/web/uploader/index.html` in a browser and enter your Supabase URL and anonymous key in the page. They are kept in page memory (optionally in browser `localStorage`) and are not written to source files. Use only the anonymous key, never a service key.
@@ -230,7 +235,7 @@ Assets/SolderSight/tests/leaf/  LEAF scene tests and RESULTS.md
 tools/parse_pcb.py           Parser
 tools/fixtures/              synthetic demo board
 tools/tests/                 Parser tests
-tools/web/uploader/          Upload Tool (in progress)
+tools/web/uploader/          Upload Tool
 scripts/                     setup.ps1, setup.sh
 tests/                       Jest tests
 devpost/                     submission documents

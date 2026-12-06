@@ -113,7 +113,7 @@ const ACTIVE_BOARD_ID = 'esp-50';
 2. 在 Lens Studio 中使用 **Send to Spectacles**（推送 Lens）发送到已连接的设备。
 3. 按提示授予权限（表面检测 / WorldQuery、空间锚点、手部追踪；只有配置云端加载时才需要网络访问）。
 
-把 Lens 正式发布到 Lens Explorer 不在本文范围，见 `devpost/publish-checklist.md`（进行中）。
+把 Lens 正式发布到 Lens Explorer 不在本文范围，见 `devpost/publish-checklist.md`。
 
 ## 4. 使用方法
 
@@ -191,9 +191,7 @@ LEAF 场景在预览器中的结果记录在 `Assets/SolderSight/tests/leaf/RESU
 - 上传网页工具（第 9 节）同样不上传 `.kicad_pcb` 原文件，只上传生成的板子数据。
 - 密钥：不要提交任何令牌或密钥。`Assets/SolderSight/config/remote_config.local.ts` 已被 git 忽略，仓库只跟踪字段为空的 `remote_config.example.ts`。
 
-## 9. 云端加载与上传网页工具（进行中）
-
-这部分正在开发（任务 21 到 23）。下面按设计文档描述，任务完成前行为可能调整。
+## 9. 云端加载与上传网页工具
 
 **目标：** 在运行中的 Lens 里输入 6 位短码加载板子，无需重新编译 Lens。
 
@@ -208,9 +206,16 @@ LEAF 场景在预览器中的结果记录在 `Assets/SolderSight/tests/leaf/RESU
 
 1. 把 `Assets/SolderSight/config/remote_config.example.ts` 复制为 `Assets/SolderSight/config/remote_config.local.ts`（该文件不存在时一键脚本会自动复制）。
 2. 填入你自己的值（数据源类型、地址、匿名密钥或 URL 模板）。不要提交该文件，它已被 git 忽略。
-3. 退路：若 Lens Studio 无法处理缺失的 `remote_config.local.ts`，设计上改为保留一个字段为空的该文件，并用 `git update-index --skip-worktree` 避免其改动被提交。此点仍在验证，任务 22 确认后会更新本文。
+3. 加载方式：Lens 先对 `remote_config.local.ts` 做 `require`；失败（文件缺失或字段不全）时回退到 `remote_config.example.ts`（所有字段为空，表示未配置）。若 `remote_config.local.ts` 不存在，Lens Studio 构建日志会出现一行 "Failed to resolve dependency ... remote_config.local.ts"，这是正常现象，不影响使用。
 
-**上传网页工具**（`tools/web/uploader/`，进行中）：无需服务端的静态网页。
+**上传网页工具**（`tools/web/uploader/`，已完成）：无需服务端的静态网页。该目录下的文件：
+
+- `index.html`：网页入口。
+- `uploader.js`：页面逻辑（连接设置、上传、短码）。
+- `parser.js`：浏览器端 `.kicad_pcb` Parser（输出与 Python Parser 一致；不上传源文件）。
+- `schema.sql`：Supabase 表与行级安全策略。
+- `selfcheck.js`：用 mock fetch 对 `uploader.js` 做自检，不联网。运行 `node tools/web/uploader/selfcheck.js [额外的 .kicad_pcb 路径]`。
+- `node_check.js`：`parser.js` 的 Node 命令行包装，用于与 Python Parser 做一致性对比。从 stdin 读入 `.kicad_pcb`，输出 Board_Data JSON，例如 `node tools/web/uploader/node_check.js B.Cu < board.kicad_pcb`。
 
 1. 创建 Supabase 项目并运行 `tools/web/uploader/schema.sql`（表 `boards`；行级安全策略只允许匿名 `select` 与 `insert`，不允许 `update` 与 `delete`）。
 2. 在浏览器中打开 `tools/web/uploader/index.html`，在页面内填写 Supabase 地址与匿名密钥。它们只保存在页面内存中（可选写入浏览器 `localStorage`），不写入源码。只使用匿名密钥，绝不要使用服务密钥。
@@ -230,7 +235,7 @@ Assets/SolderSight/tests/leaf/  LEAF 场景测试与 RESULTS.md
 tools/parse_pcb.py           Parser
 tools/fixtures/              合成示例板
 tools/tests/                 Parser 测试
-tools/web/uploader/          上传网页工具（进行中）
+tools/web/uploader/          上传网页工具
 scripts/                     setup.ps1、setup.sh
 tests/                       Jest 测试
 devpost/                     参赛文档
