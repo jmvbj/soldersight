@@ -7,32 +7,58 @@ import { Board, Component, Pad } from './types';
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
-/** 位号自然排序键：前缀、数字、完整位号（数字相同时用完整位号保证全序） */
-function compareRef(a: string, b: string): number {
-  const ka = refKey(a);
-  const kb = refKey(b);
-  if (ka.prefix !== kb.prefix) return ka.prefix < kb.prefix ? -1 : 1;
-  if (ka.num !== kb.num) return ka.num - kb.num;
+/** 按 Unicode 码点比较字符串（与 Python 一致，不同于 UTF-16 码元序） */
+function cmpStr(a: string, b: string): number {
   if (a === b) return 0;
-  return a < b ? -1 : 1;
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const ca = a.codePointAt(i) as number;
+    const cb = b.codePointAt(j) as number;
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    i += ca > 0xffff ? 2 : 1;
+    j += cb > 0xffff ? 2 : 1;
+  }
+  if (i < a.length) return 1;
+  if (j < b.length) return -1;
+  return 0;
 }
 
-function refKey(ref: string): { prefix: string; num: number } {
+/** 位号自然排序键：前缀、数字（BigInt，避免超长数字丢精度） */
+function refKey(ref: string): { prefix: string; num: bigint } {
   let prefix = '';
   let num = '';
   for (const c of ref) {
     if (c >= '0' && c <= '9') num += c;
     else if (num === '') prefix += c;
   }
-  return { prefix, num: num === '' ? 0 : parseInt(num, 10) };
+  return { prefix, num: num === '' ? BigInt(0) : BigInt(num) };
 }
 
-/** 焊盘编号按字符串（UTF-16 码元序）排序 */
-function comparePadId(a: Pad, b: Pad): number {
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
+/** 位号排序：前缀、数字、完整位号（与 Python 的 (natural_key, ref) 一致） */
+function compareRef(a: string, b: string): number {
+  const ka = refKey(a);
+  const kb = refKey(b);
+  const byPrefix = cmpStr(ka.prefix, kb.prefix);
+  if (byPrefix !== 0) return byPrefix;
+  if (ka.num !== kb.num) return ka.num < kb.num ? -1 : 1;
+  return cmpStr(a, b);
 }
 
+/**
+ * 与 Python fixed() 一致：按十进制精确值保留 d 位小数，
+ * 恰好平局时正数远离 0，负数靠近 0；-0 输出带负号。
+ */
+function fixed(x: number, d: number): string {
+  if (!isFinite(x)) return String(x);
+  const neg = x < 0 || (x === 0 && 1 / x < 0);
+  const ax = Math.abs(x);
+  const full = ax.toFixed(100);
+  const cut = full.indexOf('.') + 1 + d;
+  const isTie = /^50*$/.test(full.slice(cut));
+  const body = neg && isTie ? full.slice(0, cut) : ax.toFixed(d);
+  return (neg ? '-' : '') + body;
+}
 /** 把字符串编码为 UTF-8 字节 */
 function utf8Bytes(text: string): number[] {
   const out: number[] = [];
@@ -67,18 +93,18 @@ export function fnv1a32Hex(text: string): string {
 }
 
 function padPart(p: Pad): string {
-  return `${p.id}@${p.u.toFixed(3)},${p.v.toFixed(3)}`;
+  return `${p.id}@${fixed(p.u, 3)},${fixed(p.v, 3)}`;
 }
 
 function componentPart(c: Component): string {
-  const pads = [...c.pads].sort(comparePadId).map(padPart).join(';');
+  const pads = c.pads.map(padPart).sort(cmpStr).join(';');
   return `${c.ref}:${pads}`;
 }
 
 /**
  * 规范化字符串：
  * side|W(2位)|H(2位)|各元件（按位号自然序，用 | 连接）
- * 元件：ref:id@u,v;id@u,v（焊盘按编号排序，u、v 保留 3 位小数）
+ * 元件：ref:id@u,v;id@u,v（焊盘按整串 "id@u,v" 的码点序排序，u、v 保留 3 位小数）
  */
 export function canonicalBoardString(board: Board): string {
   const comps = [...board.components]
@@ -86,8 +112,8 @@ export function canonicalBoardString(board: Board): string {
     .map(componentPart);
   return [
     board.side,
-    board.board.width_mm.toFixed(2),
-    board.board.height_mm.toFixed(2),
+    fixed(board.board.width_mm, 2),
+    fixed(board.board.height_mm, 2),
     ...comps,
   ].join('|');
 }

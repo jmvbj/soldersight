@@ -49,3 +49,9 @@ agent/
 
 # VirtualScene 工具生成的临时快照
 .virtual-scene.json
+
+# SolderSight 云端配置(含地址与匿名密钥,不入库;仓库只提交 remote_config.example.ts)
+Assets/SolderSight/config/remote_config.local.ts
+
+# 合成示例板(无网络名、非真实设计),需要入库供测试与示例使用
+!tools/fixtures/*.kicad_pcb
