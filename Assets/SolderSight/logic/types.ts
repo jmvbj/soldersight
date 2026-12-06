@@ -147,6 +147,8 @@ export interface StepState {
   /** 已完成焊盘集合，key = `${ref}:${padId}` */
   done: Set<string>;
   current: PadRef | null;
+  /** 第二版新增：按完成先后记录经 completePad 完成的焊盘，供 undoLast 撤销；缺失视为空 */
+  history?: PadRef[];
 }
 
 /** 停留计时状态 */

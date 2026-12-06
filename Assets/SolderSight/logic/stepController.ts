@@ -77,8 +77,33 @@ export function setMode(s: StepState, m: Mode): StepState {
 export function completePad(s: StepState, p: PadRef): StepState {
   if (indexInOrder(s, p) < 0) return s;
   const done = new Set(s.done);
+  const alreadyDone = done.has(padKey(p));
   done.add(padKey(p));
-  return { ...s, done, current: firstPending(s.order, done) };
+  const next: StepState = { ...s, done, current: firstPending(s.order, done) };
+  // 已完成的焊盘重复完成时不重复记录，保证 history 与 done 一致
+  if (!alreadyDone) {
+    next.history = [...(s.history ?? []), { ref: p.ref, padId: p.padId }];
+  }
+  return next;
+}
+
+/**
+ * 撤销最近一次完成：history 为空或缺失时原样返回；
+ * 否则弹出最后一项，从 done 删除，并把 current 设为该焊盘（两种模式相同）。
+ */
+export function undoLast(s: StepState): StepState {
+  const h = s.history;
+  if (!h || h.length === 0) return s;
+  const last = h[h.length - 1];
+  const done = new Set(s.done);
+  done.delete(padKey(last));
+  return { ...s, done, current: { ref: last.ref, padId: last.padId }, history: h.slice(0, -1) };
+}
+
+/** 完成当前焊盘并推进，等价于对 current 调用 completePad；current 为 null 时原样返回 */
+export function nextPad(s: StepState): StepState {
+  if (s.current === null) return s;
+  return completePad(s, s.current);
 }
 
 /**
