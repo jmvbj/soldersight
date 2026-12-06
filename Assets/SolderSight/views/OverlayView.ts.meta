@@ -38,6 +38,9 @@
     labelFont: false
     overlayMaterial: false
     planeMesh: false
+    readingDistanceM: false
+    showReference: false
+    textHeightMm: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -51,6 +54,9 @@
       overlayMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
       labelFont: !<reference.Font> 00000000-0000-0000-0000-000000000000
       labelEmCm: 0.400000
+      textHeightMm: !<float> 0.000000
+      readingDistanceM: !<float> 0.000000
+      showReference: false
       debugAutoInit: true
       debugExpertMode: false
       debugAutoPlay: false
@@ -63,7 +69,10 @@
     - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米的平面网格，用于所有矩形片"}'
     - '// @input Asset.Material overlayMaterial {"hint":"OverlayMaterial：无光照、Normal 混合、depthWrite 关闭的材质，运行时为每个矩形片克隆"}'
     - '// @input Asset.Font labelFont {"hint":"数值文字字体；留空使用默认字体"}'
-    - '// @input float labelEmCm = 0.32 {"hint":"数值文字的 em 高度（厘米）。简报默认约 0.5，可按截图调整"}'
+    - '// @input float labelEmCm = 0.32 {"hint":"已弃用：旧版数值字高（厘米），v2 不再使用，请改用 textHeightMm / readingDistanceM"}'
+    - '// @input float textHeightMm {"hint":"数值文字请求高度（毫米），默认 5；实际取 max(请求值, 观看距离下 0.6° 对应的最小高度)"}'
+    - '// @input float readingDistanceM {"hint":"观看距离（米），范围 0.30~0.80，缺省 0.42；越界回退 0.42 并记录日志"}'
+    - '// @input bool showReference {"hint":"\"Show reference\" 初始值：显示位号（缺省关闭，运行时由设置面板调用 setShowReference）"}'
     - '// @input bool debugAutoInit = true {"hint":"调试：启动后自动用 board_data 建立叠加层并渲染（任务 7.1 接入 MainController 后关闭）"}'
     - '// @input bool debugExpertMode {"hint":"调试：以老手模式渲染（显示全部焊盘）"}'
     - '// @input bool debugAutoPlay {"hint":"调试：每隔数秒自动完成一个焊盘，用于检查闪绿与淡出"}'

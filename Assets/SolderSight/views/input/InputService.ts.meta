@@ -1,0 +1,65 @@
+- !<AssetImportMetadata/2a0713be-73a4-46f9-959a-77d4ce2e097a>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 9e616914-9a02-4091-94ee-df50a6f6631f
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 9e616914-9a02-4091-94ee-df50a6f6631f
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 5b3ac1d0-8ad5-4e9f-b4e2-b92b38e6b6e8
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/5b3ac1d0-8ad5-4e9f-b4e2-b92b38e6b6e8>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: f419be55-8528-4514-b947-5787d2881bb8
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    backButton: false
+    debugLog: false
+    deviceInput: false
+    inputModeOverride: false
+    nextButton: false
+    previewInput: false
+    realignButton: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - inputModeOverride: auto
+      previewInput: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      deviceInput: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      nextButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      backButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      realignButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      debugLog: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input string inputModeOverride = "auto" {"hint":"输入模式覆盖：auto（按 isEditor 判别）/ preview / device"}'
+    - '// @input AssignableType_1 previewInput {"hint":"预览器角点输入源（任务 11.2 在场景连接）"}'
+    - '// @input AssignableType_2 deviceInput {"hint":"真机角点输入源（任务 11.2 在场景连接）"}'
+    - '// @input SceneObject nextButton {"hint":"可选：Next 按钮节点（需带 IK Interactable）"}'
+    - '// @input SceneObject backButton {"hint":"可选：Back 按钮节点（需带 IK Interactable）"}'
+    - '// @input SceneObject realignButton {"hint":"可选：Re-align 按钮节点（需带 IK Interactable）"}'
+    - '// @input bool debugLog {"hint":"仅调试：输出模式判别结果与按钮绑定日志（默认关）"}'

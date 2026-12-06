@@ -1,0 +1,74 @@
+- !<AssetImportMetadata/7aa031ac-118c-4424-944b-05bc1a6c8dff>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 4621a6bd-e741-4541-898d-48066174fcd3
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 4621a6bd-e741-4541-898d-48066174fcd3
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 30a69319-d84a-4be8-9c8e-2735cdc4c9ce
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/30a69319-d84a-4be8-9c8e-2735cdc4c9ce>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: b9231b93-acb2-4611-a9b4-0c6a772a3ee9
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    boxMesh: false
+    edgeGapCm: false
+    enableClear: false
+    enableRealign: false
+    font: false
+    heightCm: false
+    input: false
+    material: false
+    spacingCm: false
+    widthCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - input: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      boxMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      material: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      widthCm: !<float> 0.000000
+      heightCm: !<float> 0.000000
+      spacingCm: !<float> 7.000000
+      edgeGapCm: !<float> 2.000000
+      enableRealign: true
+      enableClear: true
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input AssignableType_1 input {"hint":"场景中的 InputService：Next / Back / Re-align 触发时调用其 emit 方法"}'
+    - '// @input Asset.RenderMesh boxMesh {"hint":"Assets/Box.mesh：按钮外观"}'
+    - '// @input Asset.Material material {"hint":"无光照材质（OverlayMaterial），运行时克隆并上色"}'
+    - '// @input Asset.Font font {"hint":"可选：按钮文字字体"}'
+    - '// @input float widthCm {"hint":"按钮宽度（厘米），不小于 3；非法值回退 4.5"}'
+    - '// @input float heightCm {"hint":"按钮高度（厘米），不小于 2；非法值回退 3"}'
+    - '// @input float spacingCm = 7 {"hint":"相邻按钮中心距（厘米），不小于宽度的 1.5 倍；非法值回退为宽度 × 1.5"}'
+    - '// @input float edgeGapCm = 2 {"hint":"板边外侧间距（厘米）：第一排按钮的前沿到板近端边缘的距离"}'
+    - '// @input bool enableRealign = true {"hint":"是否创建 Re-align 按钮（若场景里仍保留临时的 RealignButton，请关闭其中一个）"}'
+    - '// @input bool enableClear = true {"hint":"是否创建 Clear progress 按钮"}'

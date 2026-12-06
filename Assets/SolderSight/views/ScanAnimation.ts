@@ -1,27 +1,22 @@
-// ScanAnimation：Scan board 按钮 + 扫描动画（需求 4.1~4.5）
-// 视觉决定以 devpost/design-brief.md 为准：
-//   - 按钮文字 "Scan board"，放在板子上方（远端边缘外侧），竖起并朝向用户，不遮挡板面；
-//   - 启动时按钮可见、叠加层隐藏；按下后一条扫描线沿板面由上（贴图上方）扫到下，
-//     扫描线经过某个元件时，该元件的遮罩、焊盘、数值一起点亮（只显示数值，不显示位号）；
-//   - 扫描结束后显示完整叠加层，按钮隐藏，并触发 onScanComplete（供任务 7.1 的 MainController 订阅）；
-//   - 播放期间与结束之后，重复点击一律忽略；
-//   - 数据加载或校验失败、叠加层或按钮不可用时，按钮保持不可用并输出日志。
+// ScanAnimation：对齐成功后的扫描线视觉反馈（v2 需求 8；v1 需求 4.2~4.5 的动画部分）
+// v2 改造：
+//   - 删除 "Scan board" 按钮；扫描由 AlignmentController 在对齐成功时调用 startScan() 触发；
+//   - 保留扫描线（由上到下）与逐个点亮元件；播放结束后显示完整叠加层并触发 onScanComplete，
+//     MainController 订阅该事件的行为与 v1 完全相同；
+//   - 播放期间重复调用 startScan 一律忽略；结束（done）后允许再次调用（重新对齐后重播），
+//     重新对齐时由 AlignmentController 先调用 resetToIdle()（隐藏叠加层并回到 idle）。
 //
 // 场景要求：
-//   BoardRoot/ScanController   挂本脚本
-//   BoardRoot/ScanButton       场景中预先摆好的按钮宿主节点（位置与朝向在场景里调整，UIKit Button 在运行时挂到它上面）
-//   overlay                    连接 OverlayRoot 上的 OverlayView
-//   boardRoot                  BoardRoot（扫描线挂在其下；原点为板子中心，单位厘米）
+//   BoardRoot/ScanController   挂本脚本（overlay、boardRoot、planeMesh、lineMaterial 保持 v1 连接）
 //
 // 对外接口：
 //   onScanComplete   扫描结束事件（add 订阅）
-//   startScan()      程序化触发扫描（与按钮点击等价，同样忽略重复调用）
+//   startScan()      开始扫描（idle 或 done 时有效）
+//   resetToIdle()    取消进行中的扫描并隐藏叠加层，回到 idle（不触发 onScanComplete）
 //   getPhase()       'idle' | 'playing' | 'done' | 'disabled'
 //
-// 生命周期：onAwake 只绑定事件；创建组件、读取数据、订阅按钮事件都在 OnStartEvent 之后。
+// 生命周期：onAwake 只绑定事件；读取数据都在 OnStartEvent 之后。
 
-import { Button } from 'UIKit.lspkg/Scripts/Components/Button/Button';
-import { addContentToElement } from 'UIKit.lspkg/Scripts/Components/Content/ElementContentFactory';
 import Event, { PublicApi } from 'InteractionKit.lspkg/Utils/Event';
 import { Board } from '../logic/types';
 import { BoardRepository } from '../logic/repository';
@@ -52,10 +47,6 @@ export class ScanAnimation extends BaseScriptComponent {
   overlay: OverlayView;
 
   @input
-  @hint('场景中预先摆好的按钮宿主节点（ScanButton），UIKit Button 在运行时挂到它上面')
-  buttonHost: SceneObject;
-
-  @input
   @hint('BoardRoot：扫描线挂在其下，原点为板子中心')
   boardRoot: SceneObject;
 
@@ -71,20 +62,8 @@ export class ScanAnimation extends BaseScriptComponent {
   @hint('扫描动画时长（秒），建议 1.5~2.5')
   scanDurationS: number = 2.0;
 
-  @input
-  @hint('按钮宽度（厘米）')
-  buttonWidthCm: number = 9;
-
-  @input
-  @hint('按钮高度（厘米）')
-  buttonHeightCm: number = 3.5;
-
-  @input
-  @hint('按钮文字')
-  buttonText: string = 'Scan board';
-
   private readonly scanCompleteEvent: Event<void> = new Event<void>();
-  /** 扫描结束事件；任务 7.1 的 MainController 订阅 */
+  /** 扫描结束事件；MainController 订阅 */
   readonly onScanComplete: PublicApi<void> = this.scanCompleteEvent.publicApi();
 
   private phase: ScanPhase = 'idle';
@@ -92,7 +71,6 @@ export class ScanAnimation extends BaseScriptComponent {
   /** 板子宽高（厘米），onStart 时由 Board_Data 设置 */
   private boardWcm: number = 0;
   private boardHcm: number = 0;
-  private button: Button | null = null;
   private lineObj: SceneObject | null = null;
   private lineMat: Material | null = null;
   private trailObj: SceneObject | null = null;
@@ -114,20 +92,15 @@ export class ScanAnimation extends BaseScriptComponent {
     let usable = true;
 
     if (isNull(this.overlay)) {
-      print('[ScanAnimation] 错误：overlay 未连接，扫描按钮保持不可用');
+      print('[ScanAnimation] 错误：overlay 未连接，扫描不可用');
       usable = false;
     }
-    if (isNull(this.buttonHost)) {
-      print('[ScanAnimation] 错误：buttonHost 未连接，无法创建扫描按钮');
-      this.phase = 'disabled';
-      return;
-    }
     if (isNull(this.boardRoot) || isNull(this.planeMesh) || isNull(this.lineMaterial)) {
-      print('[ScanAnimation] 错误：boardRoot、planeMesh 或 lineMaterial 未连接，扫描按钮保持不可用');
+      print('[ScanAnimation] 错误：boardRoot、planeMesh 或 lineMaterial 未连接，扫描不可用');
       usable = false;
     }
 
-    // 加载并校验板子数据；失败则按钮保持不可用
+    // 加载并校验板子数据；失败则扫描不可用
     try {
       const boardData = getActiveBoard();
       BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(m) });
@@ -136,7 +109,7 @@ export class ScanAnimation extends BaseScriptComponent {
       this.boardHcm = d.heightCm;
       this.board = boardData;
     } catch (e) {
-      print('[ScanAnimation] 错误：板子数据加载失败，扫描按钮保持不可用：' + String(e));
+      print('[ScanAnimation] 错误：板子数据加载失败，扫描不可用：' + String(e));
       this.board = null;
       usable = false;
     }
@@ -153,40 +126,14 @@ export class ScanAnimation extends BaseScriptComponent {
         .sort((a, b) => a.v - b.v);
     }
 
-    this.createButton();
-    if (this.button === null) {
-      usable = false;
-    }
-
     if (!usable) {
       this.phase = 'disabled';
-      if (this.button !== null) this.button.inactive = true;
       return;
     }
     print(
-      '[ScanAnimation] 就绪：按钮已显示，叠加层已隐藏，元件 ' + this.revealOrder.length + ' 个，板面 ' +
+      '[ScanAnimation] 就绪：等待对齐成功后触发，叠加层已隐藏，元件 ' + this.revealOrder.length + ' 个，板面 ' +
         this.boardWcm + ' × ' + this.boardHcm + ' cm',
     );
-  }
-
-  /** 在场景预置的宿主节点上创建 UIKit Button */
-  private createButton(): void {
-    try {
-      const host = this.buttonHost;
-      const w = this.buttonWidthCm > 0 ? this.buttonWidthCm : 9;
-      const h = this.buttonHeightCm > 0 ? this.buttonHeightCm : 3.5;
-      const button = host.createComponent(Button.getTypeName()) as Button;
-      button.setVariant({ theme: 'System3', shape: 'Rectangle', style: 'Primary' });
-      button.size = new vec3(w, h, 1);
-      button.initialize();
-      // 文字大小为字号数值，不是厘米；按钮较大，用 56 便于远处阅读
-      addContentToElement(host, { text: this.buttonText, textSize: 56 });
-      button.onTriggerUp.add(() => this.startScan());
-      this.button = button;
-    } catch (e) {
-      print('[ScanAnimation] 错误：创建扫描按钮失败：' + String(e));
-      this.button = null;
-    }
   }
 
   // ---------- 公开接口 ----------
@@ -195,16 +142,16 @@ export class ScanAnimation extends BaseScriptComponent {
     return this.phase;
   }
 
-  /** 开始扫描；播放中、已完成或不可用时直接忽略 */
+  /** 开始扫描；播放中或不可用时直接忽略；idle 与 done 可启动 */
   startScan(): void {
-    if (this.phase !== 'idle') {
+    if (this.phase !== 'idle' && this.phase !== 'done') {
       return;
     }
     if (this.board === null || isNull(this.overlay)) {
       print('[ScanAnimation] 错误：数据或叠加层不可用，忽略扫描请求');
       return;
     }
-    // 叠加层尚未建好（例如未启用 OverlayView 的调试自动初始化）时，由本脚本先建好
+    // 叠加层尚未建好（例如 MainController 未初始化）时，由本脚本先建好
     try {
       if (!this.overlay.isReady()) {
         this.overlay.initialize(this.board);
@@ -213,13 +160,11 @@ export class ScanAnimation extends BaseScriptComponent {
     } catch (e) {
       print('[ScanAnimation] 错误：初始化叠加层失败，扫描中止：' + String(e));
       this.phase = 'disabled';
-      if (this.button !== null) this.button.inactive = true;
       return;
     }
     if (!this.overlay.isReady()) {
       print('[ScanAnimation] 错误：叠加层未建好，扫描中止');
       this.phase = 'disabled';
-      if (this.button !== null) this.button.inactive = true;
       return;
     }
 
@@ -229,17 +174,35 @@ export class ScanAnimation extends BaseScriptComponent {
     // 先把全部元件隐藏，再整体显示叠加层容器，之后由扫描线逐个点亮
     this.overlay.beginReveal();
     this.overlay.setVisible(true);
-    // 播放期间按钮不可再点
-    if (this.button !== null) this.button.inactive = true;
     this.ensureScanLine();
     this.setScanLineZ(-this.boardHcm / 2 - SCAN_OVERSHOOT_CM);
     this.setScanLineVisible(true);
+    this.stopUpdate();
     this.updateEvent = this.createEvent('UpdateEvent');
     this.updateEvent.bind(() => this.onUpdate());
     print('[ScanAnimation] 扫描开始，时长 ' + this.duration.toFixed(2) + ' 秒');
   }
 
+  /** 取消扫描、隐藏叠加层与扫描线，回到 idle；不触发 onScanComplete。不可用状态下不改变相位 */
+  resetToIdle(): void {
+    if (this.phase === 'disabled') return;
+    this.stopUpdate();
+    this.setScanLineVisible(false);
+    if (!isNull(this.overlay)) {
+      if (this.phase === 'playing') this.overlay.endReveal();
+      this.overlay.setVisible(false);
+    }
+    this.phase = 'idle';
+  }
+
   // ---------- 内部 ----------
+
+  private stopUpdate(): void {
+    if (this.updateEvent !== null) {
+      this.updateEvent.enabled = false;
+      this.updateEvent = null;
+    }
+  }
 
   private onUpdate(): void {
     if (this.phase !== 'playing') return;
@@ -271,12 +234,8 @@ export class ScanAnimation extends BaseScriptComponent {
     this.overlay.endReveal();
     this.overlay.setVisible(true);
     this.setScanLineVisible(false);
-    if (this.updateEvent !== null) {
-      this.updateEvent.enabled = false;
-      this.updateEvent = null;
-    }
+    this.stopUpdate();
     this.phase = 'done';
-    if (!isNull(this.buttonHost)) this.buttonHost.enabled = false;
     print('[ScanAnimation] 扫描完成，已显示全部叠加层');
     try {
       this.scanCompleteEvent.invoke();
@@ -311,7 +270,7 @@ export class ScanAnimation extends BaseScriptComponent {
     this.trailMat = trail.mat;
   }
 
-  /** 扫描线位于板面局部 z；拖尾在其后方（已扫过一侧），并裁到板内不外溢太多 */
+  /** 扫描线位于板面局部 z；拖尾在其后方（已扫过一侧） */
   private setScanLineZ(z: number): void {
     if (this.lineObj === null || this.trailObj === null) return;
     this.lineObj.getTransform().setLocalPosition(new vec3(0, SCAN_LIFT, z));

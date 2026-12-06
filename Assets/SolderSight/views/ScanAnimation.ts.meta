@@ -30,10 +30,6 @@
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
     boardRoot: false
-    buttonHeightCm: false
-    buttonHost: false
-    buttonText: false
-    buttonWidthCm: false
     lineMaterial: false
     overlay: false
     planeMesh: false
@@ -48,24 +44,16 @@
     []
   DefaultScriptInputs:
     - overlay: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
-      buttonHost: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
       boardRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
       planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
       lineMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
       scanDurationS: !<float> 2.000000
-      buttonWidthCm: !<float> 9.000000
-      buttonHeightCm: 3.500000
-      buttonText: Scan board
   ScriptTypes:
     -
       {}
   InputLines:
     - '// @input AssignableType_1 overlay {"hint":"OverlayRoot 上的 OverlayView"}'
-    - '// @input SceneObject buttonHost {"hint":"场景中预先摆好的按钮宿主节点（ScanButton），UIKit Button 在运行时挂到它上面"}'
     - '// @input SceneObject boardRoot {"hint":"BoardRoot：扫描线挂在其下，原点为板子中心"}'
     - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：1×1 厘米平面网格，用于扫描线"}'
     - '// @input Asset.Material lineMaterial {"hint":"OverlayMaterial：无光照、Normal 混合的材质，运行时克隆给扫描线"}'
     - '// @input float scanDurationS = 2 {"hint":"扫描动画时长（秒），建议 1.5~2.5"}'
-    - '// @input float buttonWidthCm = 9 {"hint":"按钮宽度（厘米）"}'
-    - '// @input float buttonHeightCm = 3.5 {"hint":"按钮高度（厘米）"}'
-    - '// @input string buttonText = "Scan board" {"hint":"按钮文字"}'

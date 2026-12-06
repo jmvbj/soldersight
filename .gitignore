@@ -46,3 +46,6 @@ spk_debug_key.pem
 agent/
 .agents/
 .claude/
+
+# VirtualScene 工具生成的临时快照
+.virtual-scene.json

@@ -1,33 +1,50 @@
-// OverlayView：板面叠加层（焊盘高亮、元件数值、极性线框与箭头、半透明遮罩）
-// 对应需求 3.5、3.6、3.7、3.8、9.1~9.6，视觉决定以 devpost/design-brief.md 为准：
-//   - 不显示位号，只显示数值，压在焊盘上（密集区域允许小幅避让，并画细引线指回元件）；
-//   - 有极性或不规则元件（有 polarity 字段）画线框 + 方向箭头，箭头由元件中心指向 pin1；
-//   - 方案 B：每个元件盖一层半透明暗色遮罩（按焊盘包围盒），元件完成时闪绿，
-//     然后该元件的高亮、数值、线框和遮罩一起淡出，全部完成后板面无任何虚拟元素；
-//   - 待焊黄 / 当前目标青 / 完成闪绿 三色互不相同；新手模式下非当前分组变暗；
-//   - U13 以焊盘数据为准，作为当前目标时放大一档。
+// OverlayView：板面叠加层（加色显示适配：焊盘亮色描边/亮点、元件数值、极性线框与箭头、可选位号）
+// 对应 v2 需求 13、14、15（v1 需求 3.5~3.8、9.1~9.6 中的线框、箭头、标签避让规则沿用）：
+//   - 不绘制任何暗色遮罩（加色显示下黑色不可见）；状态只用亮色实线与亮点表示，样式取自 logic/readability 的 PAD_STYLES：
+//       pending 待焊：琥珀黄 0.3 mm 细描边；
+//       current 当前：青色 0.6 mm 粗描边 + 1 Hz 脉动亮点（亮度 0.6~1.0）；
+//       done 完成：绿色 1 mm 小圆点（用方形片近似），完成瞬间先闪绿描边；
+//   - 新手模式只显示当前分组的待焊焊盘与全部完成焊盘，其余隐藏；老手模式显示全部；
+//   - 默认只显示数值，"Show reference" 打开后在数值上方追加位号（setShowReference）；
+//   - 数值字高 = effectiveTextHeightMm(readingDistanceM, textHeightMm)，标签偏移用 labelOffsetMm，
+//     并保证标签中心与本元件最近焊盘中心不超过 6 mm；
+//   - 有极性或不规则元件（有 polarity 字段，或 connector / U13）画线框 + 方向箭头，箭头由元件中心指向 pin1；
+//   - 元件全部焊完后：线框、箭头、数值、位号淡出，焊盘留下 done 小绿点（元件阶段 phase 仍按 flash → fade → gone 流转）；
+//   - 状态变化后透明度线性过渡，不超过 0.2 秒。
 //
 // 场景要求：本脚本挂在 BoardRoot 的子节点（建议命名 OverlayRoot）上，BoardRoot 不缩放、
 // 原点为板子中心、单位厘米，+X 指向贴图右侧，+Z 指向贴图下方（v 增大方向），+Y 为板面法线。
 // 所有叠加物都建在本脚本所在节点之下，因此用板面局部坐标即可，无需再换算世界坐标。
 //
-// 对外接口（供任务 7.1 的 MainController 调用）：
-//   initialize(board)     用板子数据建立全部叠加物（调试模式下由本脚本自动调用）
-//   render(state)         按步骤状态刷新显示
-//   onPadCompleted(key)   焊盘完成事件（key = padKey），立即触发该焊盘闪绿
-//   setVisible(visible)   整体显示或隐藏（扫描动画前隐藏）
-//   isReady()             是否已建好叠加物
-//   beginReveal()         进入逐个点亮模式：所有元件先隐藏（任务 6.3 的扫描动画使用）
-//   revealComponent(ref)  点亮一个元件（遮罩、焊盘、数值、线框一起出现）
-//   endReveal()           结束逐个点亮模式：显示全部尚未完成淡出的元件
-//   逐个点亮相关接口只切换元件根节点的启用状态，不改动颜色、遮罩与淡出逻辑。
+// 对外接口（供 MainController / AlignmentController / ScanAnimation 调用）：
+//   initialize(board)         用板子数据建立全部叠加物（调试模式下由本脚本自动调用）
+//   render(state)             按步骤状态刷新显示
+//   onPadCompleted(key)       焊盘完成事件（key = padKey），立即触发该焊盘闪绿
+//   setVisible(visible)       整体显示或隐藏（对齐前、扫描动画前隐藏）
+//   setShowReference(show)    显示或隐藏位号（"Show reference" 开关）
+//   isReady()                 是否已建好叠加物
+//   beginReveal()             进入逐个点亮模式：所有元件先隐藏（扫描动画使用）
+//   revealComponent(ref)      点亮一个元件
+//   endReveal()               结束逐个点亮模式：显示全部元件
+//   只读查询：getShownComponentCount / getComponentInfo / getComponentRefs（供 LEAF 使用，语义不变）
 //
 // 生命周期：onAwake 只创建事件；所有建节点、读数据的工作放在 OnStartEvent 之后。
 
 import { Board, Component as BoardComponent, PadRef, StepState } from '../logic/types';
 import { BoardRepository } from '../logic/repository';
 import { createState, padKey, visiblePads } from '../logic/stepController';
+import {
+  DEFAULT_READING_DISTANCE_M,
+  DEFAULT_TEXT_HEIGHT_MM,
+  MAX_LABEL_OFFSET_MM,
+  PAD_STYLES,
+  effectiveTextHeightMm,
+  labelOffsetMm,
+  sanitizeReadingDistance,
+} from '../logic/readability';
 import { getActiveBoard, getBoardDims } from './ActiveBoard';
+import { Interactable } from 'InteractionKit.lspkg/Components/Interaction/Interactable/Interactable';
+import Event, { PublicApi } from 'InteractionKit.lspkg/Utils/Event';
 
 // ---------- 常量（单位：厘米，除非另有说明） ----------
 
@@ -35,52 +52,55 @@ import { getActiveBoard, getBoardDims } from './ActiveBoard';
 const TEXT_SIZE_PER_CM = 43.886;
 
 /** 各层相对板面的抬高，避免与贴图重叠闪烁 */
-const LIFT_MASK = 0.02;
 const LIFT_PAD = 0.04;
+const LIFT_DOT = 0.05;
 const LIFT_LINE = 0.06;
 const LIFT_TEXT = 0.1;
-/** 渲染顺序：遮罩 < 焊盘高亮 < 线框箭头 < 文字 */
-const ORDER_MASK = 10;
+/** 渲染顺序：焊盘描边 < 亮点 < 线框箭头 < 文字 */
 const ORDER_PAD = 20;
+const ORDER_DOT = 25;
 const ORDER_LINE = 30;
 const ORDER_TEXT = 40;
 
-/** 三色互不相同：待焊黄、当前目标青、完成闪绿；线框与引线为白 */
-const COLOR_PENDING = new vec3(1.0, 0.85, 0.12);
-const COLOR_CURRENT = new vec3(0.1, 0.95, 1.0);
-const COLOR_DONE = new vec3(0.2, 1.0, 0.35);
-const COLOR_MASK = new vec3(0.04, 0.05, 0.09);
+/** 颜色全部取自 PAD_STYLES（RGB 最大分量均 ≥ 0.6）；线框与引线为白 */
+function styleRgb(s: { rgb: [number, number, number] }): vec3 {
+  return new vec3(s.rgb[0], s.rgb[1], s.rgb[2]);
+}
+const COLOR_PENDING = styleRgb(PAD_STYLES.pending);
+const COLOR_CURRENT = styleRgb(PAD_STYLES.current);
+const COLOR_DONE = styleRgb(PAD_STYLES.done);
 const COLOR_LINE = new vec3(1.0, 1.0, 1.0);
 const COLOR_TEXT = new vec3(0.97, 0.98, 1.0);
+const COLOR_REF = new vec3(0.75, 0.95, 1.0);
 
-/** 各元素的目标透明度 */
-const ALPHA_MASK = 0.6;
-const ALPHA_PAD_PENDING = 0.55;
-const ALPHA_PAD_DIM = 0.14;
-const ALPHA_PAD_CURRENT = 0.95;
-const ALPHA_PAD_FLASH = 0.95;
-const ALPHA_LINE = 0.9;
-const ALPHA_DIM_FACTOR = 0.3;
+/** 焊盘点选碰撞体的最小边长与厚度（厘米） */
+const PICK_MIN_CM = 0.12;
+const PICK_THICK_CM = 0.2;
+
+/** 状态变化后透明度线性过渡时长（秒），需求 13.5 / 15.3 要求不超过 0.3 秒 */
+const RAMP_S = 0.2;
 
 /** 动画时长（秒） */
 const FLASH_PAD_S = 0.45;
 const FLASH_COMP_S = 0.55;
 const FADE_COMP_S = 0.75;
-/** 透明度缓动速率（每秒） */
-const EASE_RATE = 14;
 
 /** 线框与箭头线宽（厘米，约 0.25 毫米） */
 const LINE_W = 0.025;
-/** 遮罩在焊盘包围盒基础上外扩的距离（厘米） */
-const MASK_MARGIN = 0.07;
 /** 线框在焊盘包围盒基础上外扩的距离（厘米） */
 const OUTLINE_MARGIN = 0.025;
+/** 标签字宽与字高的比例（用于估算文字占位） */
+const CHAR_W_PER_EM = 0.58;
+/** 位号标签相对数值标签的字号比例 */
+const REF_EM_RATIO = 0.8;
 
 /** 当前目标放大倍数：普通元件的标签，以及 U13 的焊盘与标签（放大一档） */
 const CURRENT_LABEL_SCALE = 1.25;
 const U13_LABEL_SCALE = 1.6;
 const U13_PAD_SCALE = 1.35;
 const U13_REF = 'U13';
+/** 老手模式下显示数值的范围：当前目标元件中心周围的半径（厘米） */
+const EXPERT_LABEL_RADIUS_CM = 1.0;
 
 // ---------- 小工具 ----------
 
@@ -106,19 +126,27 @@ function displayValue(c: BoardComponent): string {
   return i > 0 ? c.value.substring(0, i) : c.value;
 }
 
+/** 线性靠近目标值，每帧最多移动 dt / RAMP_S（透明度范围 0~1，故过渡不超过 RAMP_S 秒） */
+function rampTo(cur: number, target: number, dt: number): number {
+  const d = target - cur;
+  const maxStep = dt / RAMP_S;
+  if (Math.abs(d) <= maxStep) return target;
+  return cur + (d > 0 ? maxStep : -maxStep);
+}
+
 // ---------- 叠加元素：矩形片（Plane 网格） ----------
 
-/** 一个贴在板面上的有色矩形，可缓动透明度；alpha 接近 0 时自动停用节点 */
+/** 一个贴在板面上的有色矩形，透明度线性过渡；alpha 接近 0 时自动停用节点 */
 class Quad {
   readonly obj: SceneObject;
   private readonly mat: Material;
-  private readonly baseScale: vec3;
+  private readonly lift: number;
   private color: vec3 = new vec3(1, 1, 1);
   private alpha: number = 0;
   private target: number = 0;
   private pushedAlpha: number = -1;
   private pushedColor: vec3 = new vec3(-1, -1, -1);
-  private scaleMul: number = 1;
+  private rect: number[] = [0, 0, 0, 0];
 
   constructor(
     parent: SceneObject,
@@ -135,11 +163,10 @@ class Quad {
   ) {
     this.obj = global.scene.createSceneObject(name);
     this.obj.setParent(parent);
+    this.lift = lift;
     const t = this.obj.getTransform();
-    t.setLocalPosition(new vec3(cx, lift, cz));
     t.setLocalRotation(quat.angleAxis(rotY, vec3.up()));
-    this.baseScale = new vec3(w, 1, h);
-    t.setLocalScale(this.baseScale);
+    this.setRect(cx, cz, w, h);
     const visual = this.obj.createComponent('Component.RenderMeshVisual');
     visual.mesh = mesh;
     this.mat = baseMaterial.clone();
@@ -148,22 +175,24 @@ class Quad {
     this.obj.enabled = false;
   }
 
-  /** 设置目标颜色与透明度；颜色立即生效，透明度由 step 缓动 */
+  /** 设置中心与尺寸（板面坐标，厘米）；数值不变时不写 Transform */
+  setRect(cx: number, cz: number, w: number, h: number): void {
+    const r = this.rect;
+    if (r[0] === cx && r[1] === cz && r[2] === w && r[3] === h) return;
+    this.rect = [cx, cz, w, h];
+    const t = this.obj.getTransform();
+    t.setLocalPosition(new vec3(cx, this.lift, cz));
+    t.setLocalScale(new vec3(w, 1, h));
+  }
+
+  /** 设置目标颜色与透明度；颜色立即生效，透明度由 step 线性过渡 */
   setStyle(color: vec3, alpha: number): void {
     this.color = color;
     this.target = alpha;
   }
 
-  setScaleMul(m: number): void {
-    if (m === this.scaleMul) return;
-    this.scaleMul = m;
-    this.obj.getTransform().setLocalScale(new vec3(this.baseScale.x * m, 1, this.baseScale.z * m));
-  }
-
   step(dt: number): void {
-    const k = Math.min(1, dt * EASE_RATE);
-    this.alpha += (this.target - this.alpha) * k;
-    if (Math.abs(this.target - this.alpha) < 0.004) this.alpha = this.target;
+    this.alpha = rampTo(this.alpha, this.target, dt);
     const visible = this.alpha > 0.003;
     if (this.obj.enabled !== visible) this.obj.enabled = visible;
     if (!visible) return;
@@ -189,7 +218,7 @@ class Quad {
   }
 }
 
-// ---------- 叠加元素：数值文字 ----------
+// ---------- 叠加元素：数值 / 位号文字 ----------
 
 class Label {
   readonly obj: SceneObject;
@@ -247,9 +276,7 @@ class Label {
   }
 
   step(dt: number): void {
-    const k = Math.min(1, dt * EASE_RATE);
-    this.alpha += (this.target - this.alpha) * k;
-    if (Math.abs(this.target - this.alpha) < 0.004) this.alpha = this.target;
+    this.alpha = rampTo(this.alpha, this.target, dt);
     const visible = this.alpha > 0.003;
     if (this.obj.enabled !== visible) this.obj.enabled = visible;
     if (!visible) return;
@@ -261,6 +288,11 @@ class Label {
       this.pushedAlpha = this.alpha;
       this.pushedColor = c;
     }
+  }
+
+  /** 设置位置（板面坐标，厘米） */
+  setPosition(x: number, z: number): void {
+    this.obj.getTransform().setLocalPosition(new vec3(x, LIFT_TEXT, z));
   }
 
   hideNow(): void {
@@ -275,11 +307,23 @@ class Label {
 interface PadVis {
   id: string;
   key: string;
-  quad: Quad;
+  /** 焊盘中心与尺寸（厘米） */
+  cx: number;
+  cz: number;
+  w: number;
+  h: number;
+  /** 描边四条边：上、下、左、右（实色亮线，描边在焊盘外侧） */
+  edges: Quad[];
+  /** 当前焊盘的脉动亮点 / 完成焊盘的小圆点（共用一个方形片） */
+  dot: Quad;
+  /** 描边布局缓存键，避免每帧重写 Transform */
+  layoutKey: string;
   /** 本焊盘闪绿的剩余时间，0 表示未在闪 */
   flashT: number;
   /** 上一次已知的完成状态，用于检测“刚刚完成” */
   wasDone: boolean;
+  /** 点选碰撞体节点（老手模式下捏合选择该焊盘；仅老手模式且未完成时启用），创建失败为 null */
+  pick: SceneObject | null;
 }
 
 type Phase = 'active' | 'flash' | 'fade' | 'gone';
@@ -292,29 +336,36 @@ export interface OverlayComponentInfo {
   /** 板面上显示的数值文字（不含位号） */
   label: string;
   labelAlpha: number;
+  /** 位号文字的目标透明度（"Show reference" 关闭时为 0） */
+  refLabelAlpha: number;
   /** 线框 + 箭头 + 引线的矩形片数量（有线框箭头的元件 > 0） */
   lineCount: number;
   /** 焊盘号，与 padAlphas 一一对应 */
   padIds: string[];
-  /** 各焊盘高亮片的目标透明度 */
+  /** 各焊盘（描边与亮点中较大的）目标透明度；完成焊盘因留有小绿点而为 1 */
   padAlphas: number[];
-  maskAlpha: number;
 }
 
 interface CompVis {
   comp: BoardComponent;
   root: SceneObject;
-  mask: Quad;
   pads: PadVis[];
   label: Label;
+  refLabel: Label;
   /** 线框、箭头、引线（统一随元件的显示程度变化） */
   lines: Quad[];
   phase: Phase;
   phaseT: number;
-  /** 淡出系数 1 → 0 */
+  /** 淡出系数 1 → 0（作用于线框、箭头、数值、位号，不作用于焊盘亮点） */
   fade: number;
   /** 基础 em 高度（厘米） */
   em: number;
+  /** 标签与优先级更高的标签重叠：默认不显示数值与位号，仅在本元件为当前目标（或刚完成闪绿）时显示 */
+  labelHidden: boolean;
+  /** 标签引线（没有则为 null），随数值显示与否一并显示或隐藏 */
+  leader: Quad | null;
+  /** 放大后（当前目标倍数）标签区域与本元件重叠的其它元件；其中任一为当前目标时，本元件标签让位 */
+  rivals: CompVis[];
 }
 
 @component
@@ -333,8 +384,20 @@ export class OverlayView extends BaseScriptComponent {
   labelFont: Font;
 
   @input
-  @hint('数值文字的 em 高度（厘米）。简报默认约 0.5，可按截图调整')
+  @hint('已弃用：旧版数值字高（厘米），v2 不再使用，请改用 textHeightMm / readingDistanceM')
   labelEmCm: number = 0.32;
+
+  @input
+  @hint('数值文字请求高度（毫米），默认 5；实际取 max(请求值, 观看距离下 0.6° 对应的最小高度)')
+  textHeightMm: number = DEFAULT_TEXT_HEIGHT_MM;
+
+  @input
+  @hint('观看距离（米），范围 0.30~0.80，缺省 0.42；越界回退 0.42 并记录日志')
+  readingDistanceM: number = DEFAULT_READING_DISTANCE_M;
+
+  @input
+  @hint('"Show reference" 初始值：显示位号（缺省关闭，运行时由设置面板调用 setShowReference）')
+  showReference: boolean = false;
 
   @input
   @hint('调试：启动后自动用 board_data 建立叠加层并渲染（任务 7.1 接入 MainController 后关闭）')
@@ -356,9 +419,15 @@ export class OverlayView extends BaseScriptComponent {
   @hint('调试：启动时先预完成多少个焊盘（用于截图检查部分完成状态）')
   debugPreComplete: number = 0;
 
+  private readonly padPickedEvent: Event<PadRef> = new Event<PadRef>();
+  /** 老手模式下用户捏合了某个未完成焊盘（由 MainController 经 InputService 转为 selectTarget） */
+  readonly onPadPicked: PublicApi<PadRef> = this.padPickedEvent.publicApi();
+
   /** 当前板子的宽高（厘米），initialize 时由 Board_Data 设置 */
   private boardWcm: number = 0;
   private boardHcm: number = 0;
+  /** 实际使用的数值字高 em（厘米），initialize 时由 effectiveTextHeightMm 计算 */
+  private emCm: number = DEFAULT_TEXT_HEIGHT_MM / 10;
   private root: SceneObject | null = null;
   private comps: CompVis[] = [];
   private byKey: Map<string, PadVis> = new Map();
@@ -369,6 +438,7 @@ export class OverlayView extends BaseScriptComponent {
   private shown: boolean = true;
   /** 逐个点亮模式开关：开启时元件根节点默认隐藏，由 revealComponent 打开 */
   private revealGate: boolean = false;
+  private showRef: boolean = false;
   private clock: number = 0;
   private debugTimer: number = 0;
   private debugState: StepState | null = null;
@@ -381,6 +451,7 @@ export class OverlayView extends BaseScriptComponent {
 
   private onStart(): void {
     this.started = true;
+    this.showRef = this.showReference === true;
     if (isNull(this.planeMesh) || isNull(this.overlayMaterial)) {
       print('[OverlayView] 错误：planeMesh 或 overlayMaterial 未连接');
       return;
@@ -420,6 +491,7 @@ export class OverlayView extends BaseScriptComponent {
       return;
     }
     print('[OverlayView] 叠加层尺寸 ' + this.boardWcm + ' × ' + this.boardHcm + ' cm');
+    this.computeTextSize();
     this.clearAll();
     this.buildAll(board);
     this.root!.enabled = this.shown;
@@ -448,6 +520,7 @@ export class OverlayView extends BaseScriptComponent {
       let allDone = true;
       for (const pv of cv.pads) {
         const isDone = state.done.has(pv.key);
+        if (pv.pick !== null) pv.pick.enabled = state.mode === 'expert' && !isDone;
         if (isDone && !pv.wasDone) pv.flashT = FLASH_PAD_S;
         if (!isDone) {
           pv.flashT = 0;
@@ -459,7 +532,7 @@ export class OverlayView extends BaseScriptComponent {
         cv.phase = 'flash';
         cv.phaseT = 0;
       } else if (!allDone && cv.phase !== 'active') {
-        // 状态回退（例如调试重置）：恢复为正常显示
+        // 状态回退（例如撤销、调试重置）：恢复为正常显示
         cv.phase = 'active';
         cv.phaseT = 0;
         cv.fade = 1;
@@ -487,34 +560,40 @@ export class OverlayView extends BaseScriptComponent {
     if (this.root !== null) this.root.enabled = visible;
   }
 
+  /** 显示或隐藏位号（"Show reference" 开关）；透明度在 0.2 秒内过渡 */
+  setShowReference(show: boolean): void {
+    this.showRef = show === true;
+  }
+
+  getShowReference(): boolean {
+    return this.showRef;
+  }
+
   /** 进入逐个点亮模式：已建好的元件全部先隐藏，之后由 revealComponent 逐个点亮 */
   beginReveal(): void {
     this.revealGate = true;
     for (const cv of this.comps) cv.root.enabled = false;
   }
 
-  /** 点亮一个元件；未知位号输出警告，已完成淡出的元件不会被重新显示 */
+  /** 点亮一个元件；未知位号输出警告。已淡出完毕的元件只剩 done 小绿点，同样随之显示 */
   revealComponent(ref: string): void {
     const cv = this.comps.find((c) => c.comp.ref === ref);
     if (cv === undefined) {
       print('[OverlayView] 警告：revealComponent 收到未知元件 ' + ref);
       return;
     }
-    if (cv.phase === 'gone') return;
     cv.root.enabled = true;
   }
 
-  /** 结束逐个点亮模式：显示全部尚未完成淡出的元件 */
+  /** 结束逐个点亮模式：显示全部元件 */
   endReveal(): void {
     this.revealGate = false;
-    for (const cv of this.comps) {
-      if (cv.phase !== 'gone') cv.root.enabled = true;
-    }
+    for (const cv of this.comps) cv.root.enabled = true;
   }
 
   // ---------- 只读查询（供 LEAF 场景断言，不改变任何状态） ----------
 
-  /** 叠加层整体是否显示，且尚未淡出完毕的元件数量；叠加层隐藏时为 0 */
+  /** 叠加层整体是否显示，且尚未淡出完毕（线框、数值仍在）的元件数量；叠加层隐藏时为 0 */
   getShownComponentCount(): number {
     if (!this.shown) return 0;
     let n = 0;
@@ -534,10 +613,14 @@ export class OverlayView extends BaseScriptComponent {
       phase: cv.phase,
       label: cv.label.getText(),
       labelAlpha: cv.label.getTargetAlpha(),
+      refLabelAlpha: cv.refLabel.getTargetAlpha(),
       lineCount: cv.lines.length,
       padIds: cv.pads.map((p) => p.id),
-      padAlphas: cv.pads.map((p) => p.quad.getTargetAlpha()),
-      maskAlpha: cv.mask.getTargetAlpha(),
+      padAlphas: cv.pads.map((p) => {
+        let a = p.dot.getTargetAlpha();
+        for (const e of p.edges) a = Math.max(a, e.getTargetAlpha());
+        return a;
+      }),
     };
   }
 
@@ -547,6 +630,25 @@ export class OverlayView extends BaseScriptComponent {
   }
 
   // ---------- 构建 ----------
+
+  /** 按观看距离与请求字高计算实际数值字高（厘米 em）；非法距离回退 0.42 并记日志 */
+  private computeTextSize(): void {
+    // 场景里尚未序列化的新 @input 会读到 0，视为"未设置"，直接用缺省值（不算非法输入）
+    const raw = typeof this.readingDistanceM === 'number' && this.readingDistanceM !== 0
+      ? this.readingDistanceM
+      : DEFAULT_READING_DISTANCE_M;
+    const d = sanitizeReadingDistance(raw);
+    if (d !== raw) {
+      print(
+        '[OverlayView] 警告：readingDistanceM=' + String(raw) +
+          ' 超出 0.30~0.80，回退 ' + String(DEFAULT_READING_DISTANCE_M),
+      );
+    }
+    const req = typeof this.textHeightMm === 'number' && this.textHeightMm > 0 ? this.textHeightMm : DEFAULT_TEXT_HEIGHT_MM;
+    const mm = effectiveTextHeightMm(d, req);
+    this.emCm = mm / 10;
+    print('[OverlayView] 数值字高 ' + mm.toFixed(2) + ' mm（观看距离 ' + d + ' m）');
+  }
 
   /** 板面 u → 局部 X（厘米）：宽度方向，原点在板子中心 */
   private uToX(u: number): number {
@@ -614,6 +716,40 @@ export class OverlayView extends BaseScriptComponent {
     for (const info of infos) {
       this.buildComponent(root, info);
     }
+    this.resolveLabelConflicts(infos, order.map((o) => o.info));
+  }
+
+  /**
+   * 标签冲突处理（5 mm 字高下密集区找不到不重叠位置时的兜底）：
+   * 1) 按放置优先级（U13、极性元件、其余）贪心保留互不重叠的标签，其余标记 labelHidden，默认只显示焊盘描边；
+   * 2) 某元件成为当前目标时，其放大后的标签区域内的其它元件标签让位，保证当前目标的数值始终清晰。
+   * 字高与标签到焊盘的距离均不改变。this.comps 与 infos 同序。
+   */
+  private resolveLabelConflicts(infos: CompInfo[], byPriority: CompInfo[]): void {
+    const kept: Box[] = [];
+    const hidden = new Set<string>();
+    for (const info of byPriority) {
+      const b = this.labelBox(info.labelPos.x, info.labelPos.z, info.labelW, info.labelH, info.comp.ref);
+      if (kept.some((k) => boxesOverlap(b, k, 0.01))) {
+        hidden.add(info.comp.ref);
+      } else {
+        kept.push(b);
+      }
+    }
+    const grown = infos.map((info) => {
+      const s = info.comp.ref === U13_REF ? U13_LABEL_SCALE : CURRENT_LABEL_SCALE;
+      return this.labelBox(info.labelPos.x, info.labelPos.z, info.labelW * s, info.labelH * s, info.comp.ref);
+    });
+    for (let i = 0; i < this.comps.length; i++) {
+      const cv = this.comps[i];
+      cv.labelHidden = hidden.has(cv.comp.ref);
+      for (let j = 0; j < this.comps.length; j++) {
+        if (i !== j && boxesOverlap(grown[i], grown[j], 0.01)) cv.rivals.push(this.comps[j]);
+      }
+    }
+    if (hidden.size > 0) {
+      print('[OverlayView] 标签冲突：' + hidden.size + ' 个元件默认隐藏数值（成为当前目标时显示）：' + Array.from(hidden).join(','));
+    }
   }
 
   /** 是否画线框与箭头：有极性字段，或为 connector / U13 */
@@ -629,6 +765,7 @@ export class OverlayView extends BaseScriptComponent {
 
   private measure(c: BoardComponent): CompInfo {
     const padBoxes: Box[] = [];
+    const padCenters: { x: number; z: number }[] = [];
     let x0 = 1e9;
     let x1 = -1e9;
     let z0 = 1e9;
@@ -639,18 +776,20 @@ export class OverlayView extends BaseScriptComponent {
       const hw = p.w_mm / 20;
       const hh = p.h_mm / 20;
       padBoxes.push({ x0: cx - hw, x1: cx + hw, z0: cz - hh, z1: cz + hh, owner: c.ref });
+      padCenters.push({ x: cx, z: cz });
       x0 = Math.min(x0, cx - hw);
       x1 = Math.max(x1, cx + hw);
       z0 = Math.min(z0, cz - hh);
       z1 = Math.max(z1, cz + hh);
     }
-    const em = this.labelEmCm;
-    const w = Math.max(1, displayValue(c).length) * 0.58 * em;
+    const em = this.emCm;
+    const w = Math.max(1, displayValue(c).length) * CHAR_W_PER_EM * em;
     const h = 0.8 * em;
     return {
       comp: c,
       bbox: { x0, x1, z0, z1, owner: c.ref },
       padBoxes,
+      padCenters,
       labelW: w,
       labelH: h,
       labelPos: { x: this.uToX(c.center.u), z: this.vToZ(c.center.v) },
@@ -661,16 +800,36 @@ export class OverlayView extends BaseScriptComponent {
     return { x0: x - w / 2, x1: x + w / 2, z0: z - h / 2, z1: z + h / 2, owner };
   }
 
-  /** 为标签选位置：先用理想位置，冲突时按圈层向外找最近的不冲突位置 */
+  /**
+   * 为标签选位置。理想位置由 labelOffsetMm 给出（焊盘容得下文字则在中心，否则在外侧），
+   * 冲突时按圈层向外找最近的不冲突位置，且标签中心到本元件最近焊盘中心不超过 6 mm；
+   * 找不到时使用理想位置并输出警告。
+   */
   private placeLabel(info: CompInfo, placed: Box[], padBoxes: Box[]): { x: number; z: number } {
     const c = info.comp;
-    let px = this.uToX(c.center.u);
-    let pz = this.vToZ(c.center.v);
+    const cx = this.uToX(c.center.u);
+    const cz = this.vToZ(c.center.v);
+    let px = cx;
+    let pz = cz;
     if (c.polarity !== undefined && c.ref !== U13_REF) {
       // 有线框箭头的元件：数值放在线框下方，避免压住箭头
       pz = info.bbox.z1 + OUTLINE_MARGIN + info.labelH * 0.6;
+    } else {
+      const padWmm = (info.bbox.x1 - info.bbox.x0) * 10;
+      const padHmm = (info.bbox.z1 - info.bbox.z0) * 10;
+      const off = labelOffsetMm(padWmm, padHmm, info.labelH * 10, info.labelW * 10);
+      px = cx + off.dx / 10;
+      pz = cz + off.dy / 10;
     }
-    const step = Math.max(0.05, info.labelH * 0.4);
+    const maxDist = MAX_LABEL_OFFSET_MM / 10;
+    const nearestPad = (x: number, z: number): number => {
+      let best = 1e9;
+      for (const p of info.padCenters) {
+        best = Math.min(best, Math.sqrt((p.x - x) ** 2 + (p.z - z) ** 2));
+      }
+      return best;
+    };
+    const step = 0.05;
     const dirs: number[][] = [
       [0, -1],
       [0, 1],
@@ -684,6 +843,7 @@ export class OverlayView extends BaseScriptComponent {
     const halfW = this.boardWcm / 2;
     const halfH = this.boardHcm / 2;
     const fits = (x: number, z: number, avoidPads: boolean): boolean => {
+      if (nearestPad(x, z) > maxDist + 1e-6) return false;
       const b = this.labelBox(x, z, info.labelW, info.labelH, c.ref);
       if (b.x0 < -halfW || b.x1 > halfW || b.z0 < -halfH || b.z1 > halfH) return false;
       for (const o of placed) {
@@ -697,7 +857,7 @@ export class OverlayView extends BaseScriptComponent {
       return true;
     };
     for (const avoidPads of [true, false]) {
-      for (let r = 0; r <= 9; r++) {
+      for (let r = 0; r <= 12; r++) {
         for (const d of r === 0 ? [[0, 0]] : dirs) {
           const x = px + d[0] * r * step;
           const z = pz + d[1] * r * step;
@@ -709,29 +869,66 @@ export class OverlayView extends BaseScriptComponent {
     return { x: px, z: pz };
   }
 
+  /** 创建焊盘点选碰撞体 + Interactable（默认禁用，render 按模式与完成状态启用）；失败时记日志并返回 null */
+  private mkPick(parent: SceneObject, ref: string, padId: string, cx: number, cz: number, w: number, h: number): SceneObject | null {
+    try {
+      const o = global.scene.createSceneObject('Pick_' + padId);
+      o.setParent(parent);
+      o.getTransform().setLocalPosition(new vec3(cx, LIFT_DOT, cz));
+      const collider = o.createComponent('Physics.ColliderComponent') as ColliderComponent;
+      const shape = Shape.createBoxShape();
+      shape.size = new vec3(Math.max(w, PICK_MIN_CM), PICK_THICK_CM, Math.max(h, PICK_MIN_CM));
+      collider.shape = shape;
+      const it = o.createComponent(Interactable.getTypeName()) as Interactable;
+      it.targetingMode = 3;
+      const pad: PadRef = { ref, padId };
+      it.onTriggerEnd.add(() => {
+        try {
+          this.padPickedEvent.invoke(pad);
+        } catch (e) {
+          print('[OverlayView] 错误：onPadPicked 订阅者抛出异常：' + String(e));
+        }
+      });
+      o.enabled = false;
+      return o;
+    } catch (e) {
+      print('[OverlayView] 错误：创建焊盘点选碰撞体失败（' + ref + ':' + padId + '）：' + String(e));
+      return null;
+    }
+  }
+
   private buildComponent(root: SceneObject, info: CompInfo): void {
     const c = info.comp;
     const cr = global.scene.createSceneObject('Comp_' + c.ref);
     cr.setParent(root);
 
     const b = info.bbox;
-    const m = MASK_MARGIN;
-    const mask = this.mkQuad(
-      cr,
-      'Mask',
-      (b.x0 + b.x1) / 2,
-      LIFT_MASK,
-      (b.z0 + b.z1) / 2,
-      b.x1 - b.x0 + 2 * m,
-      b.z1 - b.z0 + 2 * m,
-      0,
-      ORDER_MASK,
-    );
 
     const pads: PadVis[] = [];
     for (const p of c.pads) {
-      const q = this.mkQuad(cr, 'Pad_' + p.id, this.uToX(p.u), LIFT_PAD, this.vToZ(p.v), p.w_mm / 10, p.h_mm / 10, 0, ORDER_PAD);
-      const pv: PadVis = { id: p.id, key: padKey({ ref: c.ref, padId: p.id } as PadRef), quad: q, flashT: 0, wasDone: false };
+      const cx = this.uToX(p.u);
+      const cz = this.vToZ(p.v);
+      const w = p.w_mm / 10;
+      const h = p.h_mm / 10;
+      const edges: Quad[] = [];
+      for (const side of ['T', 'B', 'L', 'R']) {
+        edges.push(this.mkQuad(cr, 'Pad_' + p.id + '_Edge' + side, cx, LIFT_PAD, cz, 0.01, 0.01, 0, ORDER_PAD));
+      }
+      const dot = this.mkQuad(cr, 'Pad_' + p.id + '_Dot', cx, LIFT_DOT, cz, 0.01, 0.01, 0, ORDER_DOT);
+      const pv: PadVis = {
+        id: p.id,
+        key: padKey({ ref: c.ref, padId: p.id } as PadRef),
+        cx,
+        cz,
+        w,
+        h,
+        edges,
+        dot,
+        layoutKey: '',
+        flashT: 0,
+        wasDone: false,
+        pick: this.mkPick(cr, c.ref, p.id, cx, cz, w, h),
+      };
       pads.push(pv);
       this.byKey.set(pv.key, pv);
     }
@@ -808,31 +1005,36 @@ export class OverlayView extends BaseScriptComponent {
     const lcx = this.uToX(c.center.u);
     const lcz = this.vToZ(c.center.v);
     const off = Math.sqrt((info.labelPos.x - lcx) ** 2 + (info.labelPos.z - lcz) ** 2);
-    if (off > this.labelEmCm * 0.45) {
-      lines.push(this.mkLine(cr, 'Leader', lcx, lcz, info.labelPos.x, info.labelPos.z));
+    let leader: Quad | null = null;
+    if (off > this.emCm * 0.45) {
+      leader = this.mkLine(cr, 'Leader', lcx, lcz, info.labelPos.x, info.labelPos.z);
+      lines.push(leader);
     }
 
-    const label = new Label(
-      cr,
-      'Label_' + c.ref,
-      displayValue(c),
-      info.labelPos.x,
-      info.labelPos.z,
-      isNull(this.labelFont) ? null : this.labelFont,
-    );
-    label.setEm(this.labelEmCm);
+    const font = isNull(this.labelFont) ? null : this.labelFont;
+    const label = new Label(cr, 'Label_' + c.ref, displayValue(c), info.labelPos.x, info.labelPos.z, font);
+    label.setEm(this.emCm);
+
+    // 位号标签：放在数值上方，字号略小；仅在 "Show reference" 打开时显示
+    const refEm = this.emCm * REF_EM_RATIO;
+    const refZ = info.labelPos.z - (info.labelH / 2 + 0.8 * refEm / 2 + 0.02);
+    const refLabel = new Label(cr, 'Ref_' + c.ref, c.ref, info.labelPos.x, refZ, font);
+    refLabel.setEm(refEm);
 
     this.comps.push({
       comp: c,
       root: cr,
-      mask,
       pads,
       label,
+      refLabel,
       lines,
       phase: 'active',
       phaseT: 0,
       fade: 1,
-      em: this.labelEmCm,
+      em: this.emCm,
+      labelHidden: false,
+      leader,
+      rivals: [],
     });
   }
 
@@ -850,6 +1052,19 @@ export class OverlayView extends BaseScriptComponent {
       if (cv.phase === 'gone') continue;
       this.tickComponent(cv, state, cur, dt);
     }
+  }
+
+  /** 摆放焊盘描边四条边：描边整体位于焊盘外侧，线宽 lw（厘米），尺寸放大 scale 倍 */
+  private layoutOutline(pv: PadVis, lw: number, scale: number): void {
+    const key = lw.toFixed(4) + '/' + scale.toFixed(3);
+    if (pv.layoutKey === key) return;
+    pv.layoutKey = key;
+    const w = pv.w * scale;
+    const h = pv.h * scale;
+    pv.edges[0].setRect(pv.cx, pv.cz - h / 2 - lw / 2, w + 2 * lw, lw);
+    pv.edges[1].setRect(pv.cx, pv.cz + h / 2 + lw / 2, w + 2 * lw, lw);
+    pv.edges[2].setRect(pv.cx - w / 2 - lw / 2, pv.cz, lw, h);
+    pv.edges[3].setRect(pv.cx + w / 2 + lw / 2, pv.cz, lw, h);
   }
 
   private tickComponent(cv: CompVis, state: StepState, cur: PadRef | null, dt: number): void {
@@ -876,7 +1091,11 @@ export class OverlayView extends BaseScriptComponent {
     const completing = cv.phase !== 'active';
 
     let groupVisible = false;
-    const pulse = 1 + 0.08 * Math.sin(this.clock * 6);
+    // 脉动亮度：在 pulseRange 内按 pulseHz 做正弦变化（加色显示下 0.6 以上仍清晰可见）
+    const cs = PAD_STYLES.current;
+    const wave = 0.5 + 0.5 * Math.sin(this.clock * Math.PI * 2 * cs.pulseHz);
+    const bright = cs.pulseRange[0] + (cs.pulseRange[1] - cs.pulseRange[0]) * wave;
+    const doneDotCm = PAD_STYLES.done.dotMm / 10;
 
     for (const pv of cv.pads) {
       const isDone = state.done.has(pv.key);
@@ -884,57 +1103,89 @@ export class OverlayView extends BaseScriptComponent {
       const inVisible = this.visibleKeys.has(pv.key);
       if (!isDone && inVisible) groupVisible = true;
 
-      let color = COLOR_PENDING;
-      let alpha = ALPHA_PAD_PENDING;
+      // 描边：待焊细线、当前粗线、完成瞬间闪绿；其余状态不画（新手模式隐藏非当前分组）
+      let edgeColor = COLOR_PENDING;
+      let edgeAlpha = 0;
+      let lineMm = PAD_STYLES.pending.lineMm;
       let scale = 1;
-      if (completing) {
-        color = COLOR_DONE;
-        alpha = ALPHA_PAD_FLASH;
-      } else if (isDone) {
+      if (isDone) {
         if (pv.flashT > 0) {
           pv.flashT -= dt;
-          color = COLOR_DONE;
-          alpha = ALPHA_PAD_FLASH;
-        } else {
-          alpha = 0;
+          edgeColor = COLOR_DONE;
+          edgeAlpha = 1;
         }
       } else if (isCurrentPad) {
-        color = COLOR_CURRENT;
-        alpha = ALPHA_PAD_CURRENT;
-        scale = (isU13 ? U13_PAD_SCALE : 1) * pulse;
+        edgeColor = COLOR_CURRENT;
+        edgeAlpha = 1;
+        lineMm = cs.lineMm;
+        scale = isU13 ? U13_PAD_SCALE : 1;
       } else if (inVisible) {
-        color = COLOR_PENDING;
-        alpha = ALPHA_PAD_PENDING;
-      } else {
-        alpha = ALPHA_PAD_DIM;
+        edgeAlpha = 1;
       }
-      pv.quad.setStyle(color, alpha * fade);
-      pv.quad.setScaleMul(scale);
-      pv.quad.step(dt);
+      this.layoutOutline(pv, lineMm / 10, scale);
+      for (const e of pv.edges) {
+        e.setStyle(edgeColor, edgeAlpha);
+        e.step(dt);
+      }
+
+      // 亮点：当前焊盘为脉动亮点；完成焊盘为 1 mm 小绿点；其余不画
+      if (isDone) {
+        pv.dot.setRect(pv.cx, pv.cz, doneDotCm, doneDotCm);
+        pv.dot.setStyle(COLOR_DONE, 1);
+      } else if (isCurrentPad) {
+        const d = Math.min(0.2, Math.max(0.06, Math.min(pv.w, pv.h) * 0.5));
+        pv.dot.setRect(pv.cx, pv.cz, d, d);
+        pv.dot.setStyle(new vec3(COLOR_CURRENT.x * bright, COLOR_CURRENT.y * bright, COLOR_CURRENT.z * bright), 1);
+      } else {
+        pv.dot.setStyle(COLOR_PENDING, 0);
+      }
+      pv.dot.step(dt);
     }
 
-    cv.mask.setStyle(COLOR_MASK, ALPHA_MASK * fade);
-    cv.mask.step(dt);
-
-    const emphasis = completing || groupVisible || state.mode === 'expert' ? 1 : ALPHA_DIM_FACTOR;
-    for (const q of cv.lines) {
-      q.setStyle(COLOR_LINE, ALPHA_LINE * emphasis * fade);
-      q.step(dt);
-    }
+    // 线框、箭头、引线与文字：当前分组可见或元件刚完成（淡出中）时显示，否则隐藏（加色显示下不用变暗表示"次要"）
+    const shown = completing || groupVisible || state.mode === 'expert';
+    const emphasis = shown ? 1 : 0;
 
     let emScale = 1;
     if (isCurrentComp && !completing) emScale = isU13 ? U13_LABEL_SCALE : CURRENT_LABEL_SCALE;
     cv.label.setEm(cv.em * emScale);
-    cv.label.setStyle(cv.phase === 'flash' ? COLOR_DONE : COLOR_TEXT, emphasis * fade);
+    // 标签冲突：被压制的标签只在本元件是当前目标或刚完成闪绿时显示；当前目标的放大标签覆盖到的邻居让位
+    const yieldsToCurrent = cur !== null && cv.rivals.some((r) => r.comp.ref === cur.ref);
+    // 老手模式全部焊盘可见，数值过密：只给当前目标及其附近 EXPERT_LABEL_RADIUS_CM 内的元件显示数值，其余只留焊盘描边
+    const expertFar = state.mode === 'expert' && !this.isNearCurrent(cv, cur);
+    const labelOn = isCurrentComp || cv.phase === 'flash' || (!cv.labelHidden && !yieldsToCurrent && !expertFar);
+    const labelEmphasis = labelOn ? emphasis : 0;
+    for (const q of cv.lines) {
+      // 引线随数值显示：数值被压制时引线一并隐藏，避免悬空线条
+      q.setStyle(COLOR_LINE, (q === cv.leader ? labelEmphasis : emphasis) * fade);
+      q.step(dt);
+    }
+    cv.label.setStyle(cv.phase === 'flash' ? COLOR_DONE : COLOR_TEXT, labelEmphasis * fade);
     cv.label.step(dt);
+
+    cv.refLabel.setEm(cv.em * REF_EM_RATIO);
+    cv.refLabel.setStyle(COLOR_REF, this.showRef ? labelEmphasis * fade : 0);
+    cv.refLabel.step(dt);
   }
 
+  /** 元件中心与当前目标元件中心的距离是否在老手模式数值显示半径内；无当前目标时为 false */
+  private isNearCurrent(cv: CompVis, cur: PadRef | null): boolean {
+    if (cur === null) return false;
+    const cc = this.comps.find((c) => c.comp.ref === cur.ref);
+    if (cc === undefined) return false;
+    const dx = this.uToX(cv.comp.center.u) - this.uToX(cc.comp.center.u);
+    const dz = this.vToZ(cv.comp.center.v) - this.vToZ(cc.comp.center.v);
+    return Math.sqrt(dx * dx + dz * dz) <= EXPERT_LABEL_RADIUS_CM;
+  }
+
+  /** 元件淡出结束：隐藏线框、箭头、数值、位号与描边；焊盘的 done 小绿点保留，根节点不停用 */
   private hideComp(cv: CompVis): void {
-    cv.mask.hideNow();
-    for (const pv of cv.pads) pv.quad.hideNow();
+    for (const pv of cv.pads) {
+      for (const e of pv.edges) e.hideNow();
+    }
     for (const q of cv.lines) q.hideNow();
     cv.label.hideNow();
-    cv.root.enabled = false;
+    cv.refLabel.hideNow();
   }
 
   // ---------- 调试 ----------
@@ -983,6 +1234,7 @@ interface CompInfo {
   comp: BoardComponent;
   bbox: Box;
   padBoxes: Box[];
+  padCenters: { x: number; z: number }[];
   labelW: number;
   labelH: number;
   labelPos: { x: number; z: number };

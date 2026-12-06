@@ -1,0 +1,68 @@
+- !<AssetImportMetadata/b9664dee-dad1-4e19-8984-1c62367b80d2>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> c7e4467c-64cd-4d75-b18b-b2d701cbb55d
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> c7e4467c-64cd-4d75-b18b-b2d701cbb55d
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> ceda61cd-2955-4bcf-a3ee-d13743e12275
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/ceda61cd-2955-4bcf-a3ee-d13743e12275>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: bfffcb59-3b49-4d05-9e8d-3e7a9535ba4b
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    boardRoot: false
+    font: false
+    input: false
+    liftCm: false
+    markerMaterial: false
+    overlay: false
+    planeMesh: false
+    scan: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - input: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      boardRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      scan: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      overlay: !<MappingBased.AssignableType_3> 00000000-0000-0000-0000-000000000000
+      planeMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      markerMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      liftCm: !<float> 0.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input AssignableType_1 input {"hint":"场景中的 InputService（提供 onCornerPinch / onRealign / onMessage）"}'
+    - '// @input SceneObject boardRoot {"hint":"BoardRoot：对齐成功后设置其世界位姿，提示文字挂在其下"}'
+    - '// @input AssignableType_2 scan {"hint":"ScanAnimation：对齐成功后播放扫描线，完成时触发 onScanComplete"}'
+    - '// @input AssignableType_3 overlay {"hint":"OverlayRoot 上的 OverlayView：对齐前隐藏"}'
+    - '// @input Asset.RenderMesh planeMesh {"hint":"Assets/Plane.mesh：角点标记用 1×1 厘米平面；留空则不显示标记"}'
+    - '// @input Asset.Material markerMaterial {"hint":"无光照材质（OverlayMaterial），运行时克隆给角点标记；留空则不显示标记"}'
+    - '// @input Asset.Font font {"hint":"可选：提示文字字体；留空使用默认字体"}'
+    - '// @input float liftCm {"hint":"对齐后沿法线抬高 BoardRoot 的距离（厘米），避免与桌面共面闪烁；默认 0"}'

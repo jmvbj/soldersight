@@ -30,7 +30,6 @@
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
     debugShow: false
-    debugTotal: false
     font: false
   ScriptTypesHidden:
     {}
@@ -43,11 +42,9 @@
   DefaultScriptInputs:
     - font: !<reference.Font> 00000000-0000-0000-0000-000000000000
       debugShow: false
-      debugTotal: !<float> 24.000000
   ScriptTypes:
     -
       {}
   InputLines:
     - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
     - '// @input bool debugShow {"hint":"仅调试：启动即显示提示，演示完请关回（默认关）"}'
-    - '// @input float debugTotal = 24 {"hint":"仅调试：debugShow 使用的元件总数"}'

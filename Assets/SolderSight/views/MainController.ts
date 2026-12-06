@@ -22,7 +22,7 @@
 
 import { Board, Component as BoardComponent, Dwell, Mode, PadRef, StepState } from '../logic/types';
 import { BoardRepository, TipsRepository } from '../logic/repository';
-import { completePad, createState, isAllDone, padKey, selectTarget, setMode } from '../logic/stepController';
+import { completePad, createState, isAllDone, nextPad, padKey, selectTarget, setMode, undoLast } from '../logic/stepController';
 import { createDwell, tickDwell } from '../logic/dwellTracker';
 import { uvToBoardMmXY } from '../logic/coords';
 import { tipsData } from '../data/tips_data';
@@ -35,6 +35,11 @@ import { VirtualIronBehavior } from './VirtualIronBehavior';
 import { DwellIndicator } from './DwellIndicator';
 import { TipCardView } from './TipCardView';
 import { CompletionBanner } from './CompletionBanner';
+import { AlignmentController } from './AlignmentController';
+import { AnchorService } from './AnchorService';
+import { AlignmentPose } from '../logic/alignment';
+import { InputService } from './input/InputService';
+import { StepButtons } from './StepButtons';
 
 const TAG = '[MainController]';
 
@@ -93,8 +98,32 @@ export class MainController extends BaseScriptComponent {
 
   @input
   @allowUndefined
-  @hint('BoardRoot/ScanButton：数据加载失败时禁用该节点，使扫描按钮保持不可用')
+  @hint('已废弃（v2 已移除 Scan board 按钮）：数据加载失败时禁用该节点；留空即可')
   scanButtonHost: SceneObject;
+
+  @input
+  @allowUndefined
+  @hint('AlignmentController：对齐成功后触发扫描；重新对齐时本脚本隐藏扫描后才出现的视图')
+  alignment: AlignmentController;
+
+  @input
+  @allowUndefined
+  @hint('AnchorService：启动时恢复对齐位姿，对齐成功保存，重新对齐清除；留空则不保存')
+  anchor: AnchorService;
+
+  @input
+  @allowUndefined
+  @hint('InputService：订阅 onNext / onBack / onSelectPad，并提供输入模式（preview / device）；留空则按 preview 处理且没有 Next / Back')
+  input: InputService;
+
+  @input
+  @allowUndefined
+  @hint('StepButtons：按状态刷新 Next / Back 可用性，订阅 Clear progress；留空则不刷新')
+  stepButtons: StepButtons;
+
+  @input
+  @hint('是否启用虚拟烙铁（仅输入模式为 preview 时生效；device 模式一律隐藏烙铁并关闭停留判定）')
+  enableVirtualIron: boolean = true;
 
   @input
   @hint('停留判定容差（毫米）：烙铁尖到目标焊盘中心的三维距离不超过该值才累计停留')
@@ -118,6 +147,13 @@ export class MainController extends BaseScriptComponent {
   private failed: boolean = false;
   /** 提示卡当前显示的元件位号，避免同一元件内换焊盘时重复刷新 */
   private shownRef: string | null = null;
+  /** 恢复位姿期间触发的 onAligned 不再重复保存 */
+  private restoringPose: boolean = false;
+  /** 是否已发起启动时的位姿恢复（首帧 Update 中执行，保证 AlignmentController 已就绪） */
+  private restoreKicked: boolean = false;
+  /** 虚拟烙铁与停留判定是否生效（preview 且 enableVirtualIron）；输入模式在首帧 Update 才能确定 */
+  private ironActive: boolean = true;
+  private ironGated: boolean = false;
 
   onAwake(): void {
     // onAwake 只绑定事件，不访问其它组件
@@ -188,11 +224,75 @@ export class MainController extends BaseScriptComponent {
     this.scan.onScanComplete.add(() => this.guard('onScanComplete', () => this.handleScanComplete()));
     this.modeToggle.onModeChanged.add((m: Mode) => this.guard('onModeChanged', () => this.handleModeChanged(m)));
     this.iron.onConfirm.add(() => this.guard('onConfirm', () => this.handleConfirm()));
+    if (!isNull(this.input)) {
+      this.input.onNext.add(() => this.guard('onNext', () => this.advance('Next 按钮')));
+      this.input.onBack.add(() => this.guard('onBack', () => this.back()));
+      this.input.onSelectPad.add((p: PadRef) => this.guard('onSelectPad', () => this.handleSelectPad(p)));
+      this.overlay.onPadPicked.add((p: PadRef) => this.guard('onPadPicked', () => this.input.emitSelectPad(p)));
+    } else {
+      print(TAG + ' 警告：input 未连接，没有 Next / Back / 点选输入，输入模式按 preview 处理');
+    }
+    if (!isNull(this.stepButtons)) {
+      this.stepButtons.onClearProgress.add(() => this.guard('onClearProgress', () => this.resetProgress()));
+      this.stepButtons.setStepButtonsVisible(false);
+    }
+    this.wireAlignment();
 
     print(
       TAG + ' 就绪：元件 ' + boardData.components.length + ' 个，焊盘 ' + this.state.order.length +
         ' 个，容差 ' + this.toleranceMm + ' mm，停留 ' + this.dwellThresholdS + ' s',
     );
+  }
+
+  /** 对齐流程接线：AnchorService 恢复 → AlignmentController；对齐成功 → 保存；重新对齐 → 清除并隐藏扫描后视图 */
+  private wireAlignment(): void {
+    if (isNull(this.alignment)) {
+      print(TAG + ' 警告：alignment 未连接，不会有对齐流程，扫描不会启动');
+      return;
+    }
+    const boardId = this.currentBoardId();
+    this.alignment.onRealign.add(() => this.guard('onRealign', () => this.handleRealign(boardId)));
+    if (isNull(this.anchor)) {
+      print(TAG + ' 警告：anchor 未连接，对齐结果不会保存');
+      return;
+    }
+    this.alignment.onAligned.add((pose: AlignmentPose) =>
+      this.guard('onAligned', () => {
+        if (this.restoringPose) return;
+        void this.anchor.saveAlignment(boardId, pose);
+      }),
+    );
+    this.anchor.onRestored.add((pose: AlignmentPose) =>
+      this.guard('onRestored', () => {
+        this.restoringPose = true;
+        try {
+          this.alignment.restore(pose);
+        } finally {
+          this.restoringPose = false;
+        }
+      }),
+    );
+    this.anchor.onRestoreFailed.add((reason: string) => print(TAG + ' 位姿未恢复（' + reason + '），等待用户对齐'));
+  }
+
+  private currentBoardId(): string {
+    const b = getActiveBoard();
+    return typeof b.board_id === 'string' && b.board_id.length > 0 ? b.board_id : 'unknown';
+  }
+
+  /** 重新对齐：清除保存的位姿，隐藏扫描完成后才出现的视图，等待下一次扫描完成 */
+  private handleRealign(boardId: string): void {
+    if (!isNull(this.anchor)) void this.anchor.clear(boardId);
+    this.scanned = false;
+    this.dwell = createDwell();
+    this.modeToggle.setVisible(false);
+    this.progressBar.setVisible(false);
+    this.tipCard.hide();
+    this.dwellIndicator.hide();
+    this.iron.clearTarget();
+    this.shownRef = null;
+    if (!isNull(this.stepButtons)) this.stepButtons.setStepButtonsVisible(false);
+    print(TAG + ' 重新对齐：已隐藏模式开关、进度条、提示卡，等待扫描完成');
   }
 
   private checkInputs(): boolean {
@@ -260,6 +360,8 @@ export class MainController extends BaseScriptComponent {
     this.refreshProgress();
     this.progressBar.setVisible(s.mode === 'beginner');
     this.applyTarget(true);
+    if (!isNull(this.stepButtons)) this.stepButtons.setStepButtonsVisible(true);
+    this.refreshButtons();
     print(TAG + ' 扫描完成：叠加层与模式开关已显示，当前目标 ' + this.describe(s.current));
 
     if (this.debugCompleteAll) {
@@ -281,14 +383,138 @@ export class MainController extends BaseScriptComponent {
 
   private handleConfirm(): void {
     if (this.failed || !this.scanned || this.finished) return;
-    print(TAG + ' 后备确认：完成当前焊盘');
-    this.completeCurrent();
+    this.advance('后备 Done 按钮');
+  }
+
+  /** 老手模式点选：新手模式或已完成焊盘一律忽略（需求 11.5、11.6） */
+  private handleSelectPad(p: PadRef): void {
+    const s = this.state;
+    if (this.failed || !this.scanned || this.finished || s === null) return;
+    if (s.mode !== 'expert') return;
+    if (s.done.has(padKey(p))) return;
+    const next = selectTarget(s, p);
+    if (next === s) return;
+    this.state = next;
+    this.overlay.render(next);
+    this.applyTarget(false);
+    print(TAG + ' 老手模式：点选目标 ' + this.describe(p));
+  }
+
+  /** 统一的前进入口：Next 按钮、虚拟烙铁停留完成、后备 Done 按钮都走这里（需求 11.1、12.5） */
+  advance(source: string = '未知'): void {
+    if (this.failed || !this.scanned || this.finished) return;
+    const s = this.state;
+    if (s === null || s.current === null) return;
+    const done = s.current;
+    const key = padKey(done);
+    const next = nextPad(s);
+    if (next === s) {
+      print(TAG + ' 警告：nextPad 未改变状态（' + key + '）');
+      return;
+    }
+    this.state = next;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    this.overlay.onPadCompleted(key);
+    this.overlay.render(next);
+    this.refreshProgress();
+    print(
+      TAG + ' [' + source + '] 焊盘完成 ' + key + '，进度 ' + next.done.size + ' / ' + next.order.length + '，下一目标 ' + this.describe(next.current),
+    );
+
+    if (isAllDone(next)) {
+      this.handleAllDone();
+    } else {
+      this.applyTarget(false);
+    }
+    this.refreshButtons();
+  }
+
+  /** 撤销最近一次完成（需求 11.2、11.3）：无记录时状态不变；全部完成后撤销会收起完成提示 */
+  back(): void {
+    if (this.failed || !this.scanned) return;
+    const s = this.state;
+    if (s === null) return;
+    const next = undoLast(s);
+    if (next === s) {
+      print(TAG + ' Back：没有可撤销的完成记录');
+      return;
+    }
+    const wasFinished = this.finished;
+    this.state = next;
+    this.finished = false;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    if (wasFinished) {
+      this.banner.hide();
+      this.progressBar.setVisible(next.mode === 'beginner');
+    }
+    // render 会检测到 done 减少并把该焊盘（及其元件）恢复为正常显示
+    this.overlay.render(next);
+    this.refreshProgress();
+    this.applyTarget(true);
+    this.refreshButtons();
+    print(TAG + ' Back：撤销到 ' + this.describe(next.current) + '，进度 ' + next.done.size + ' / ' + next.order.length);
+  }
+
+  /** Clear progress：清空完成记录并回到初始状态，保留当前模式（存档清除由 15.x 的 ProgressService 负责） */
+  private resetProgress(): void {
+    if (this.failed || this.board === null || this.state === null) return;
+    const mode = this.state.mode;
+    this.state = setMode(createState(this.board), mode);
+    this.finished = false;
+    this.dwell = createDwell();
+    this.dwellIndicator.hide();
+    this.banner.hide();
+    this.shownRef = null;
+    if (this.scanned) {
+      this.overlay.render(this.state);
+      this.progressBar.setVisible(mode === 'beginner');
+      this.refreshProgress();
+      this.applyTarget(true);
+    }
+    this.refreshButtons();
+    print(TAG + ' Clear progress：状态已重置为初始（模式 ' + mode + '）');
+  }
+
+  /** 按状态刷新 Next / Back 的可用性：全部完成时 Next 灰色，无撤销记录时 Back 灰色 */
+  private refreshButtons(): void {
+    const s = this.state;
+    if (isNull(this.stepButtons) || s === null) return;
+    this.stepButtons.setNextEnabled(!isAllDone(s));
+    this.stepButtons.setBackEnabled(s.history !== undefined && s.history.length > 0);
+  }
+
+  /** 首帧确定输入模式后门控虚拟烙铁（需求 12.1~12.3） */
+  private gateIron(): void {
+    this.ironGated = true;
+    const mode = isNull(this.input) ? 'preview' : this.input.mode;
+    this.ironActive = mode === 'preview' && this.enableVirtualIron === true;
+    this.iron.setActive(this.ironActive);
+    if (!this.ironActive) this.dwellIndicator.hide();
+    print(TAG + ' 输入模式 ' + mode + '，enableVirtualIron=' + this.enableVirtualIron + ' → 虚拟烙铁' + (this.ironActive ? '启用' : '隐藏'));
   }
 
   // ---------- 每帧 ----------
 
   private onUpdate(): void {
+    if (!this.restoreKicked && !this.failed && !isNull(this.alignment) && !isNull(this.anchor)) {
+      this.restoreKicked = true;
+      try {
+        this.anchor.restore(this.currentBoardId());
+      } catch (e) {
+        print(TAG + ' 错误：发起位姿恢复失败：' + String(e));
+      }
+    }
+    if (!this.ironGated && !this.failed) {
+      try {
+        this.gateIron();
+      } catch (e) {
+        print(TAG + ' 错误：门控虚拟烙铁失败：' + String(e));
+      }
+    }
     if (this.failed || !this.scanned || this.finished || this.state === null) return;
+    if (!this.ironActive) return; // device 模式：不跑停留判定，只能靠 Next / 点选推进
     try {
       this.tick();
     } catch (e) {
@@ -317,7 +543,7 @@ export class MainController extends BaseScriptComponent {
     this.dwell = r.dwell;
     if (r.completed) {
       this.dwellIndicator.hide();
-      this.completeCurrent();
+      this.advance('停留完成');
     } else {
       this.dwellIndicator.setProgress(this.dwellThresholdS > 0 ? this.dwell.elapsed / this.dwellThresholdS : 0);
     }
@@ -357,34 +583,6 @@ export class MainController extends BaseScriptComponent {
   }
 
   // ---------- 完成与刷新 ----------
-
-  /** 完成当前目标焊盘并刷新所有视图 */
-  private completeCurrent(): void {
-    const s = this.state;
-    if (s === null || s.current === null) return;
-    const done = s.current;
-    const key = padKey(done);
-    const next = completePad(s, done);
-    if (next === s) {
-      print(TAG + ' 警告：completePad 未改变状态（' + key + '）');
-      return;
-    }
-    this.state = next;
-    this.dwell = createDwell();
-    this.dwellIndicator.hide();
-    this.overlay.onPadCompleted(key);
-    this.overlay.render(next);
-    this.refreshProgress();
-    print(
-      TAG + ' 焊盘完成 ' + key + '，进度 ' + next.done.size + ' / ' + next.order.length + '，下一目标 ' + this.describe(next.current),
-    );
-
-    if (isAllDone(next)) {
-      this.handleAllDone();
-    } else {
-      this.applyTarget(false);
-    }
-  }
 
   private refreshProgress(): void {
     if (this.state === null) return;
@@ -450,6 +648,7 @@ export class MainController extends BaseScriptComponent {
     this.state = s;
     this.overlay.render(s);
     this.refreshProgress();
+    this.refreshButtons();
     if (isAllDone(s)) {
       this.handleAllDone();
     } else {

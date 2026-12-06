@@ -1,0 +1,59 @@
+- !<AssetImportMetadata/ccfd1f24-1002-4944-9e0e-bcdf93b9edbb>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> fb54a892-608a-4f31-8644-8ec2088a9392
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> fb54a892-608a-4f31-8644-8ec2088a9392
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 62d1eefd-16fe-4792-bac9-80e2dda446fb
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/62d1eefd-16fe-4792-bac9-80e2dda446fb>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 9c784a69-ec65-4216-bc28-811186b500fb
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    boxMesh: false
+    font: false
+    input: false
+    material: false
+    sizeCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - input: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      boxMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      material: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      sizeCm: !<Vec3> {x: 3.200000, y: 0.500000, z: 1.200000}
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input AssignableType_1 input {"hint":"场景中的 InputService：触发时调用 emitRealign()"}'
+    - '// @input Asset.RenderMesh boxMesh {"hint":"Assets/Box.mesh：按钮外观"}'
+    - '// @input Asset.Material material {"hint":"无光照材质（OverlayMaterial），运行时克隆并上色"}'
+    - '// @input Asset.Font font {"hint":"可选：按钮文字字体"}'
+    - '// @input vec3 sizeCm = {3.2,0.5,1.2} {"hint":"按钮尺寸 宽 × 高 × 深（厘米）"}'

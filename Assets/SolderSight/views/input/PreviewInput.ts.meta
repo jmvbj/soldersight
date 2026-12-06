@@ -1,0 +1,53 @@
+- !<AssetImportMetadata/739b886a-e39a-4570-818b-cd7d91e736e1>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 3a77a264-22d7-44af-8703-c00a1b662953
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 3a77a264-22d7-44af-8703-c00a1b662953
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 97b15d36-dd0c-42aa-b2a7-f889f81e037a
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/97b15d36-dd0c-42aa-b2a7-f889f81e037a>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 508cb866-691c-436d-bb7c-93ac3b96a52a
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    debugLog: false
+    rayLengthCm: false
+    tableCollider: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - tableCollider: !<reference.ColliderComponent> 00000000-0000-0000-0000-000000000000
+      rayLengthCm: !<float> 300.000000
+      debugLog: false
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input Component.ColliderComponent tableCollider {"hint":"虚拟桌面的碰撞体；射线与它的交点即为角点（任务 11.2 在场景中连接）"}'
+    - '// @input float rayLengthCm = 300 {"hint":"射线最短长度（厘米）；IK 射线较短时延长到该值，0 表示不延长"}'
+    - '// @input bool debugLog {"hint":"仅调试：每次命中都输出日志（默认关）"}'

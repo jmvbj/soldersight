@@ -29,16 +29,21 @@
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
+    alignment: false
+    anchor: false
     banner: false
     debugCompleteAll: false
     dwellIndicator: false
     dwellThresholdS: false
+    enableVirtualIron: false
+    input: false
     iron: false
     modeToggle: false
     overlay: false
     progressBar: false
     scan: false
     scanButtonHost: false
+    stepButtons: false
     tipCard: false
     toleranceMm: false
   ScriptTypesHidden:
@@ -59,6 +64,11 @@
       tipCard: !<MappingBased.AssignableType_7> 00000000-0000-0000-0000-000000000000
       banner: !<MappingBased.AssignableType_8> 00000000-0000-0000-0000-000000000000
       scanButtonHost: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      alignment: !<MappingBased.AssignableType_9> 00000000-0000-0000-0000-000000000000
+      anchor: !<MappingBased.AssignableType_10> 00000000-0000-0000-0000-000000000000
+      input: !<MappingBased.AssignableType_11> 00000000-0000-0000-0000-000000000000
+      stepButtons: !<MappingBased.AssignableType_12> 00000000-0000-0000-0000-000000000000
+      enableVirtualIron: true
       toleranceMm: 2.500000
       dwellThresholdS: 1.500000
       debugCompleteAll: false
@@ -74,7 +84,12 @@
     - '// @input AssignableType_6 dwellIndicator {"hint":"BoardRoot/DwellIndicator 上的 DwellIndicator"}'
     - '// @input AssignableType_7 tipCard {"hint":"VirtualTable/TipCard 上的 TipCardView"}'
     - '// @input AssignableType_8 banner {"hint":"BoardRoot/CompletionBanner 上的 CompletionBanner"}'
-    - '// @input SceneObject scanButtonHost {"hint":"BoardRoot/ScanButton：数据加载失败时禁用该节点，使扫描按钮保持不可用"}'
+    - '// @input SceneObject scanButtonHost {"hint":"已废弃（v2 已移除 Scan board 按钮）：数据加载失败时禁用该节点；留空即可"}'
+    - '// @input AssignableType_9 alignment {"hint":"AlignmentController：对齐成功后触发扫描；重新对齐时本脚本隐藏扫描后才出现的视图"}'
+    - '// @input AssignableType_10 anchor {"hint":"AnchorService：启动时恢复对齐位姿，对齐成功保存，重新对齐清除；留空则不保存"}'
+    - '// @input AssignableType_11 input {"hint":"InputService：订阅 onNext / onBack / onSelectPad，并提供输入模式（preview / device）；留空则按 preview 处理且没有 Next / Back"}'
+    - '// @input AssignableType_12 stepButtons {"hint":"StepButtons：按状态刷新 Next / Back 可用性，订阅 Clear progress；留空则不刷新"}'
+    - '// @input bool enableVirtualIron = true {"hint":"是否启用虚拟烙铁（仅输入模式为 preview 时生效；device 模式一律隐藏烙铁并关闭停留判定）"}'
     - '// @input float toleranceMm = 2.5 {"hint":"停留判定容差（毫米）：烙铁尖到目标焊盘中心的三维距离不超过该值才累计停留"}'
     - '// @input float dwellThresholdS = 1.5 {"hint":"停留完成阈值（秒）"}'
     - '// @input bool debugCompleteAll {"hint":"仅调试：扫描完成后一次性完成全部焊盘，用于验证完成提示；验证后请关回（默认关）"}'

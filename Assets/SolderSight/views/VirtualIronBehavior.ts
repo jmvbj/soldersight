@@ -152,6 +152,8 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   private dwell: Dwell = createDwell();
   private logTimer: number = 0;
   private started: boolean = false;
+  /** 是否启用（preview 且 enableVirtualIron）；默认 true，真机门控由 MainController 调用 setActive(false) */
+  private active: boolean = true;
 
   onAwake(): void {
     // onAwake 只创建本节点上的组件并绑定事件，不访问其它脚本
@@ -335,6 +337,26 @@ export class VirtualIronBehavior extends BaseScriptComponent {
     this.targetYmm = NaN;
   }
 
+  /**
+   * 输入模式门控（需求 12.1~12.3）：preview 且 enableVirtualIron 时由 MainController 传入 true；
+   * false 时隐藏烙铁节点与后备按钮，坐标置空，停留判定因此不会推进。
+   */
+  setActive(on: boolean): void {
+    this.active = on === true;
+    if (!this.active) {
+      this.grabbed = false;
+      this.tip = null;
+      this.clearTarget();
+      this.setConfirmVisible(false);
+    }
+    this.sceneObject.enabled = this.active;
+    print('[VirtualIronBehavior] ' + (this.active ? '启用' : '禁用并隐藏') + '虚拟烙铁');
+  }
+
+  isActive(): boolean {
+    return this.active;
+  }
+
   setFallbackEnabled(on: boolean): void {
     this.fallbackOn = on;
     if (!on) this.setConfirmVisible(false);
@@ -343,7 +365,7 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   // ---------- 每帧 ----------
 
   private onLateUpdate(): void {
-    if (!this.started) return;
+    if (!this.started || !this.active) return;
     this.tip = this.readTip();
     try {
       this.tipUpdateEvent.invoke(this.tip);

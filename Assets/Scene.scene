@@ -9,6 +9,10 @@
     - !<own> f549d036-b9c0-486e-931c-1a292815807e
     - !<own> 9d1378ac-dfbf-43ea-b237-e47140b64ede
     - !<own> 3f8ca17a-a8b5-4097-ab09-fec14215b36a
+    - !<own> 7a6f1a7a-ac65-4c42-ac4f-ff77705a4840
+    - !<own> 01528c60-166c-4020-aa7f-cc53bc1b8e11
+    - !<own> 097c013e-32f0-4fc5-ac04-3bce690266bb
+    - !<own> f55e4c0a-ecd5-4ce7-ba7c-2ba2f26f0d92
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -196,6 +200,23 @@
     - !<own> 276368e3-f687-4cc6-947d-24de3a78c9af
   Components:
     []
+- !<SceneObject/01528c60-166c-4020-aa7f-cc53bc1b8e11>
+  PrefabRemaps:
+    []
+  Name: InputService
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+    - !<own> 7d8e6c40-d4ac-4491-9ff5-c1f1c2567137
+    - !<own> 4321d70e-46e8-421e-945f-5a64015b61ac
 - !<ScriptComponent/0316fc94-a73d-4f83-a348-77aa33356975>
   PrefabRemaps:
     []
@@ -347,6 +368,21 @@
     - !<own> 6a99bdcf-c194-46c1-ba16-945f1d48a1dd
   Components:
     []
+- !<SceneObject/097c013e-32f0-4fc5-ac04-3bce690266bb>
+  PrefabRemaps:
+    []
+  Name: AlignmentController
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 0bff580e-bbbb-409f-8a45-e1acd8ebe0c2
 - !<SceneObject/0a0e1d78-8246-4f5b-ab1a-fdc51837956d>
   PrefabRemaps:
     []
@@ -362,6 +398,29 @@
     - !<own> 05147ea1-cb6b-4629-9484-199a4aa4d92a
   Components:
     []
+- !<ScriptComponent/0bff580e-bbbb-409f-8a45-e1acd8ebe0c2>
+  PrefabRemaps:
+    []
+  Name: AlignmentController
+  Enabled: true
+  ScriptAsset: !<reference> c7e4467c-64cd-4d75-b18b-b2d701cbb55d
+  ScriptInputsDefault:
+    font: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      input: !<MappingBased.AssignableType_1> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+      boardRoot: !<reference.SceneObject> 1fa70b49-9a75-4dad-8ef7-564106a8f38e
+      scan: !<MappingBased.AssignableType_2> e1593976-5be4-4f6e-9799-82a38fb68853
+      overlay: !<MappingBased.AssignableType_3> e91e88c4-1f54-477d-b80b-b560ea7faf0b
+      planeMesh: !<reference.RenderMesh> b41f9a60-bcb3-4d4c-b6b0-2281bf075a4f
+      markerMaterial: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      liftCm: 0.100000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/0c355300-e635-47c1-a8c3-5ddef30b8824>
   PrefabRemaps:
     []
@@ -527,6 +586,25 @@
     []
   Components:
     []
+- !<ColliderComponent/1d804034-c70f-4cde-9f97-516c69027781>
+  PrefabRemaps:
+    []
+  Name: Physics Collider
+  Enabled: true
+  Shape: !<Box>
+    FitVisual: false
+    Size: {x: 1.000000, y: 1.000000, z: 1.000000}
+  Matter: !<reference> 00000000-0000-0000-0000-000000000000
+  Filter: !<reference> 00000000-0000-0000-0000-000000000000
+  OverlapFilter: !<reference> 00000000-0000-0000-0000-000000000000
+  WorldSettings: !<reference> 00000000-0000-0000-0000-000000000000
+  EnableSmoothing: false
+  PositionTension: 30.000000
+  RotationTension: 30.000000
+  ForceCompound: false
+  ExcludeFromParentCompounding: false
+  Intangible: false
+  ShowCollider: false
 - !<RenderMeshVisual/1f969daa-5809-4500-b314-98d91ccba131>
   PrefabRemaps:
     []
@@ -562,11 +640,12 @@
     - !<own> 7f174c74-2479-4f51-9ca9-9024ea7946a4
     - !<own> 699340bc-9c8a-411a-b9c1-00b4f24376bc
     - !<own> 77671a3b-6f18-40da-b680-32b56194559c
-    - !<own> eb42f3e0-fa62-4a3e-ac35-e85adfebd463
     - !<own> 67ee9ffb-7b57-48ab-ae92-3daf068fe244
     - !<own> 35c562f1-2ef4-4518-8fe2-9c395a21c473
     - !<own> eb59e154-3c71-440d-b7b2-b9f24a601178
     - !<own> 7fe067d4-a530-4c67-b160-717f2660eeb2
+    - !<own> fc531dbe-1d2d-4341-99a2-00701aefd110
+    - !<own> 33f5a4bd-bcba-42a7-92bc-f7084fff91d9
   Components:
     []
 - !<SceneObject/1fc7fa3e-6910-4741-b8a7-1b6660a39a9d>
@@ -593,14 +672,12 @@
   ScriptInputsDefault:
     font: true
     debugShow: true
-    debugTotal: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
       font: !<reference.Font> 00000000-0000-0000-0000-000000000000
       debugShow: false
-      debugTotal: !<float> 24.000000
   ScriptTypes:
     "":
       {}
@@ -833,6 +910,21 @@
     - !<own> e42bbb9f-e951-4432-be2e-3cc712b1fc33
   Components:
     []
+- !<SceneObject/33f5a4bd-bcba-42a7-92bc-f7084fff91d9>
+  PrefabRemaps:
+    []
+  Name: StepButtons
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 54e4d6f9-234f-4c06-99ce-01f4b3f09bfe
 - !<RenderMeshVisual/35501b69-b651-41e6-9b64-72a252df8105>
   PrefabRemaps:
     []
@@ -989,6 +1081,26 @@
     []
   Components:
     - !<own> 1f969daa-5809-4500-b314-98d91ccba131
+- !<ScriptComponent/4321d70e-46e8-421e-945f-5a64015b61ac>
+  PrefabRemaps:
+    []
+  Name: DeviceInput
+  Enabled: true
+  ScriptAsset: !<reference> 703266d7-2cb4-41a3-817c-68ac0e779a33
+  ScriptInputsDefault:
+    filterEnabled: true
+    rayLengthCm: true
+    debugLog: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      filterEnabled: true
+      rayLengthCm: !<float> 300.000000
+      debugLog: false
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/44097eaf-01da-45fb-8973-3bd8172618de>
   PrefabRemaps:
     []
@@ -1116,6 +1228,33 @@
     - !<own> 46b79537-a269-46f1-9483-500d7a4170d6
   Components:
     []
+- !<ScriptComponent/54e4d6f9-234f-4c06-99ce-01f4b3f09bfe>
+  PrefabRemaps:
+    []
+  Name: StepButtons
+  Enabled: true
+  ScriptAsset: !<reference> 4621a6bd-e741-4541-898d-48066174fcd3
+  ScriptInputsDefault:
+    font: true
+    enableRealign: true
+    enableClear: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      input: !<MappingBased.AssignableType_1> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+      boxMesh: !<reference.RenderMesh> 7beb312e-7f26-4ee2-9e9d-d0960172a3a4
+      material: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      widthCm: 3.500000
+      heightCm: !<float> 3.000000
+      spacingCm: 5.500000
+      edgeGapCm: !<float> 7.000000
+      enableRealign: true
+      enableClear: true
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/58ef319f-850e-40dd-8295-e6dc36ab4854>
   PrefabRemaps:
     []
@@ -1131,6 +1270,27 @@
     - !<own> bf2095b6-c6f8-48c8-b840-e0a6cec0dc99
   Components:
     []
+- !<ScriptComponent/5eca0a10-44d9-4688-9b49-047473e00fd1>
+  PrefabRemaps:
+    []
+  Name: RealignButton
+  Enabled: true
+  ScriptAsset: !<reference> fb54a892-608a-4f31-8644-8ec2088a9392
+  ScriptInputsDefault:
+    font: true
+    sizeCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      input: !<MappingBased.AssignableType_1> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+      boxMesh: !<reference.RenderMesh> 7beb312e-7f26-4ee2-9e9d-d0960172a3a4
+      material: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
+      font: !<reference.Font> 00000000-0000-0000-0000-000000000000
+      sizeCm: !<Vec3> {x: 3.200000, y: 0.500000, z: 1.200000}
+  ScriptTypes:
+    "":
+      {}
 - !<ScriptComponent/5f153ad7-2baa-4fd9-a298-0dcfad86da3b>
   PrefabRemaps:
     []
@@ -1391,6 +1551,32 @@
     - !<own> 879ce45b-bd5e-40ff-a3fe-d821523427e4
   Components:
     - !<own> 64f27597-c99d-4c59-8a08-05459cc2258d
+- !<ScriptComponent/7230de35-8972-4b25-9e2b-4d7e2fefa8d5>
+  PrefabRemaps:
+    []
+  Name: InputService
+  Enabled: true
+  ScriptAsset: !<reference> 9e616914-9a02-4091-94ee-df50a6f6631f
+  ScriptInputsDefault:
+    inputModeOverride: true
+    nextButton: true
+    backButton: true
+    realignButton: true
+    debugLog: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      inputModeOverride: auto
+      previewInput: !<MappingBased.AssignableType_1> 7d8e6c40-d4ac-4491-9ff5-c1f1c2567137
+      deviceInput: !<MappingBased.AssignableType_2> 4321d70e-46e8-421e-945f-5a64015b61ac
+      nextButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      backButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      realignButton: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      debugLog: false
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/74d13517-1dbf-42e6-b536-27afc4909c65>
   PrefabRemaps:
     []
@@ -1466,6 +1652,21 @@
     []
   Components:
     - !<own> c8e031d3-a8a1-468a-a419-427f8556de4c
+- !<SceneObject/7a6f1a7a-ac65-4c42-ac4f-ff77705a4840>
+  PrefabRemaps:
+    []
+  Name: LEAF Plugin Bridge
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> d768888f-15ae-4ea8-bd72-a684d628cb9c
 - !<SceneObject/7aa85bd8-d423-42cd-b190-473711e94929>
   PrefabRemaps:
     []
@@ -1515,6 +1716,25 @@
     []
   Components:
     - !<own> 83eef762-0457-4802-ac18-0b553216e1bf
+- !<ScriptComponent/7d8e6c40-d4ac-4491-9ff5-c1f1c2567137>
+  PrefabRemaps:
+    []
+  Name: PreviewInput
+  Enabled: true
+  ScriptAsset: !<reference> 3a77a264-22d7-44af-8703-c00a1b662953
+  ScriptInputsDefault:
+    rayLengthCm: true
+    debugLog: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      tableCollider: !<reference.ColliderComponent> 1d804034-c70f-4cde-9f97-516c69027781
+      rayLengthCm: !<float> 300.000000
+      debugLog: false
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/7e2075c6-0882-4275-8365-16a03da73298>
   PrefabRemaps:
     []
@@ -1925,6 +2145,25 @@
     - !<own> 46ea93d6-d161-4453-9064-6ac11e1d6523
   Components:
     []
+- !<ScriptComponent/a1d14236-e08d-4eb7-8de2-6b8a07e5df58>
+  PrefabRemaps:
+    []
+  Name: AnchorService
+  Enabled: true
+  ScriptAsset: !<reference> 5eb73be3-e727-4aa6-9ded-f152a26c983b
+  ScriptInputsDefault:
+    inputModeOverride: true
+    area: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      inputModeOverride: auto
+      area: soldersight
+      restoreTimeoutS: !<float> 5.000000
+  ScriptTypes:
+    "":
+      {}
 - !<ScriptComponent/a492f13e-f47b-43d5-98dc-3114dd965079>
   PrefabRemaps:
     []
@@ -2338,6 +2577,8 @@
   Enabled: true
   ScriptAsset: !<reference> 99c2769c-e297-42d2-8839-958461941171
   ScriptInputsDefault:
+    scanButtonHost: true
+    enableVirtualIron: true
     toleranceMm: true
     dwellThresholdS: true
     debugCompleteAll: true
@@ -2353,7 +2594,12 @@
       dwellIndicator: !<MappingBased.AssignableType_6> ed7ee477-d8e4-4833-8995-45091246a690
       tipCard: !<MappingBased.AssignableType_7> 0316fc94-a73d-4f83-a348-77aa33356975
       banner: !<MappingBased.AssignableType_8> 21617d8f-1f6f-4e14-89e8-1bc6c2b0f24d
-      scanButtonHost: !<reference.SceneObject> eb42f3e0-fa62-4a3e-ac35-e85adfebd463
+      scanButtonHost: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      alignment: !<MappingBased.AssignableType_9> 0bff580e-bbbb-409f-8a45-e1acd8ebe0c2
+      anchor: !<MappingBased.AssignableType_10> a1d14236-e08d-4eb7-8de2-6b8a07e5df58
+      input: !<MappingBased.AssignableType_11> 7230de35-8972-4b25-9e2b-4d7e2fefa8d5
+      stepButtons: !<MappingBased.AssignableType_12> 54e4d6f9-234f-4c06-99ce-01f4b3f09bfe
+      enableVirtualIron: true
       toleranceMm: 2.500000
       dwellThresholdS: 1.500000
       debugCompleteAll: false
@@ -2390,6 +2636,7 @@
     []
   Components:
     - !<own> a97c7d04-7fbd-45a2-98f1-6c29ea450a90
+    - !<own> 1d804034-c70f-4cde-9f97-516c69027781
 - !<SceneObject/c502ed89-e6c3-4bb4-8929-7c7425ca268e>
   PrefabRemaps:
     []
@@ -2663,6 +2910,22 @@
     - !<own> bbcbfc17-8d65-4333-bce1-6f7239f690b8
   Components:
     []
+- !<ScriptComponent/d768888f-15ae-4ea8-bd72-a684d628cb9c>
+  PrefabRemaps:
+    []
+  Name: MessagingBridge
+  Enabled: true
+  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/d9071294-12e8-425f-98f1-bf308a02639e>
   PrefabRemaps:
     []
@@ -2781,22 +3044,15 @@
   ScriptAsset: !<reference> f17c4a43-1cb0-476a-bef6-c7d1f60a41e0
   ScriptInputsDefault:
     scanDurationS: true
-    buttonWidthCm: true
-    buttonHeightCm: true
-    buttonText: true
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
       overlay: !<MappingBased.AssignableType_1> e91e88c4-1f54-477d-b80b-b560ea7faf0b
-      buttonHost: !<reference.SceneObject> eb42f3e0-fa62-4a3e-ac35-e85adfebd463
       boardRoot: !<reference.SceneObject> 1fa70b49-9a75-4dad-8ef7-564106a8f38e
       planeMesh: !<reference.RenderMesh> b41f9a60-bcb3-4d4c-b6b0-2281bf075a4f
       lineMaterial: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
       scanDurationS: !<float> 2.000000
-      buttonWidthCm: !<float> 9.000000
-      buttonHeightCm: 3.500000
-      buttonText: Scan board
   ScriptTypes:
     "":
       {}
@@ -2878,6 +3134,7 @@
   ScriptAsset: !<reference> 8e2a1d79-a1fb-44e3-8417-d761a9615ff0
   ScriptInputsDefault:
     labelFont: true
+    showReference: true
     debugExpertMode: true
     debugAutoPlay: true
     debugIntervalS: true
@@ -2890,6 +3147,9 @@
       overlayMaterial: !<reference.Material> 8be85df1-d12d-4e0b-b14a-75e23e0edcc7
       labelFont: !<reference.Font> 00000000-0000-0000-0000-000000000000
       labelEmCm: 0.320000
+      textHeightMm: !<float> 5.000000
+      readingDistanceM: 0.420000
+      showReference: false
       debugAutoInit: false
       debugExpertMode: false
       debugAutoPlay: false
@@ -2936,21 +3196,6 @@
     Fingers_length: 0.000000
     Thumb_inflate: 0.000000
     Thumb_length: 0.000000
-- !<SceneObject/eb42f3e0-fa62-4a3e-ac35-e85adfebd463>
-  PrefabRemaps:
-    []
-  Name: ScanButton
-  Enabled: true
-  Layers: 1
-  LocalTransform: !<TransformEntity>
-    Position: {x: 0.000000, y: 2.200000, z: -5.200000}
-    Rotation: {x: -21.000000, y: 0.000000, z: 0.000000}
-    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
-    HasSegmentScaleCompensation: false
-  Children:
-    []
-  Components:
-    []
 - !<SceneObject/eb59e154-3c71-440d-b7b2-b9f24a601178>
   PrefabRemaps:
     []
@@ -3035,6 +3280,21 @@
   Components:
     - !<own> 81003b54-71c4-4359-8d87-c62007c5b930
     - !<own> 2b9b8c7a-09f3-4929-806e-87123245b617
+- !<SceneObject/f55e4c0a-ecd5-4ce7-ba7c-2ba2f26f0d92>
+  PrefabRemaps:
+    []
+  Name: AnchorService
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> a1d14236-e08d-4eb7-8de2-6b8a07e5df58
 - !<SceneObject/f5d74682-203a-4970-81ea-9fa7b88c96bb>
   PrefabRemaps:
     - 0847d2bb-a13f-4c4a-a404-169f67308f6f: d4da8107-4c33-4f45-469e-e20df6a6ac7e
@@ -3114,6 +3374,21 @@
     - !<own> a7526b33-fca3-4f28-8e32-b0e9aa13c4b4
   Components:
     []
+- !<SceneObject/fc531dbe-1d2d-4341-99a2-00701aefd110>
+  PrefabRemaps:
+    []
+  Name: RealignButton
+  Enabled: false
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 6.500000, y: 0.300000, z: 4.500000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 5eca0a10-44d9-4688-9b49-047473e00fd1
 - !<SceneObject/fcc185fc-4e88-4e9e-9c71-40bd83b1b0ed>
   PrefabRemaps:
     []
