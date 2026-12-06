@@ -1,7 +1,7 @@
 // ProgressBarView：板子近端边缘的进度条（需求 5.1、5.3）
 // 视觉决定以 devpost/design-brief.md 为准：进度条贴在板子边缘，显示 已完成/总数。
 //   - 计数口径：按焊盘计数，与 stepController 的 progress(state)（已完成焊盘数 / order 长度）一致；
-//     文字为英文 "12 / 56 pads"，进度条填充比例 = done / total；
+//     文字为英文 "done / total pads"，进度条填充比例 = done / total；
 //   - 使用 UIKit ProgressBar，宽度与板子同宽，平贴略微立起，位于板子近端（+Z 一侧）外侧，不遮挡板面；
 //   - 仅新手模式显示：是否显示由任务 7.1 调用 setVisible 控制，本组件不读取任何状态。
 //
@@ -18,6 +18,7 @@
 // 生命周期：onAwake 只绑定事件；创建组件在 OnStartEvent 之后。
 
 import { ProgressBar } from 'UIKit.lspkg/Scripts/Components/ProgressBar/ProgressBar';
+import { getActiveBoard, getBoardDims, countPads } from './ActiveBoard';
 
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
@@ -38,7 +39,7 @@ export class ProgressBarView extends BaseScriptComponent {
   font: Font;
 
   @input
-  @hint('进度条宽度（厘米），默认与板子同宽 5')
+  @hint('后备宽度（厘米）：仅当板子数据宽高不可用时使用；正常情况下进度条与板子同宽（取自 Board_Data）')
   barWidthCm: number = 5;
 
   @input
@@ -66,7 +67,13 @@ export class ProgressBarView extends BaseScriptComponent {
       const root = global.scene.createSceneObject('ProgressBarVisual');
       root.setParent(this.getSceneObject());
 
-      const w = this.barWidthCm > 0 ? this.barWidthCm : 5;
+      // 宽度与板子同宽（取自 Board_Data）；板子数据不可用时才用 barWidthCm 后备值
+      let w = this.barWidthCm > 0 ? this.barWidthCm : 5;
+      try {
+        w = getBoardDims(getActiveBoard()).widthCm;
+      } catch (e) {
+        print('[ProgressBarView] 警告：读取板子宽度失败，使用后备宽度 ' + w + ' cm：' + String(e));
+      }
       const h = this.barHeightCm > 0 ? this.barHeightCm : 0.6;
 
       const barObj = global.scene.createSceneObject('Bar');
@@ -112,7 +119,8 @@ export class ProgressBarView extends BaseScriptComponent {
     print('[ProgressBarView] 就绪');
     if (this.debugShow) {
       print('[ProgressBarView] 调试开关已开启，显示示例进度（演示完请关回）');
-      this.setProgress(12, 56);
+      const totalPads = countPads(getActiveBoard());
+      this.setProgress(Math.floor(totalPads / 4), totalPads);
     }
   }
 

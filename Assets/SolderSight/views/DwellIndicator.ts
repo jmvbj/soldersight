@@ -15,9 +15,8 @@
 //
 // 生命周期：onAwake 只绑定事件；创建节点与读取输入放在 OnStartEvent 之后。
 
-/** 板子边长（厘米） */
-const BOARD_CM = 5;
-const BOARD_MM = 50;
+import { getActiveBoard, getBoardDims } from './ActiveBoard';
+
 /** 圆环分段数 */
 const SEGMENTS = 36;
 /** 环相对板面的抬高（厘米），高于叠加层文字（0.1） */
@@ -122,14 +121,25 @@ export class DwellIndicator extends BaseScriptComponent {
       print('[DwellIndicator] 警告：目标 UV 非有限数值，已忽略');
       return;
     }
-    this.targetXcm = (u - 0.5) * BOARD_CM;
-    this.targetZcm = (v - 0.5) * BOARD_CM;
+    try {
+      const d = getBoardDims(getActiveBoard());
+      this.targetXcm = (u - 0.5) * d.widthCm;
+      this.targetZcm = (v - 0.5) * d.heightCm;
+    } catch (e) {
+      print('[DwellIndicator] 错误：读取板子宽高失败，目标位置未更新：' + String(e));
+      return;
+    }
     this.apply();
   }
 
-  /** 目标焊盘位置（板面毫米坐标，原点在贴图左上角） */
+  /** 目标焊盘位置（板面毫米坐标，原点在贴图左上角；u = x / 宽，v = y / 高） */
   setTargetMm(xMm: number, yMm: number): void {
-    this.setTargetUv(xMm / BOARD_MM, yMm / BOARD_MM);
+    try {
+      const d = getBoardDims(getActiveBoard());
+      this.setTargetUv(xMm / d.widthMm, yMm / d.heightMm);
+    } catch (e) {
+      print('[DwellIndicator] 错误：读取板子宽高失败，目标位置未更新：' + String(e));
+    }
   }
 
   /** 设置进度 0~1；非有限值按 0 处理，0 时整体隐藏 */

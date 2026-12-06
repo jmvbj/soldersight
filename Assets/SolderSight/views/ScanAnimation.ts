@@ -26,11 +26,9 @@ import Event, { PublicApi } from 'InteractionKit.lspkg/Utils/Event';
 import { Board } from '../logic/types';
 import { BoardRepository } from '../logic/repository';
 import { createState } from '../logic/stepController';
-import { boardData } from '../data/board_data';
 import { OverlayView } from './OverlayView';
+import { getActiveBoard, getBoardDims } from './ActiveBoard';
 
-/** 板子边长（厘米） */
-const BOARD_CM = 5;
 /** 扫描线起止位置超出板边的距离（厘米），让线完整划出板面 */
 const SCAN_OVERSHOOT_CM = 0.2;
 /** 扫描线与拖尾所在高度（厘米），高于叠加层文字（0.1） */
@@ -91,6 +89,9 @@ export class ScanAnimation extends BaseScriptComponent {
 
   private phase: ScanPhase = 'idle';
   private board: Board | null = null;
+  /** 板子宽高（厘米），onStart 时由 Board_Data 设置 */
+  private boardWcm: number = 0;
+  private boardHcm: number = 0;
   private button: Button | null = null;
   private lineObj: SceneObject | null = null;
   private lineMat: Material | null = null;
@@ -128,7 +129,11 @@ export class ScanAnimation extends BaseScriptComponent {
 
     // 加载并校验板子数据；失败则按钮保持不可用
     try {
+      const boardData = getActiveBoard();
       BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(m) });
+      const d = getBoardDims(boardData);
+      this.boardWcm = d.widthCm;
+      this.boardHcm = d.heightCm;
       this.board = boardData;
     } catch (e) {
       print('[ScanAnimation] 错误：板子数据加载失败，扫描按钮保持不可用：' + String(e));
@@ -158,7 +163,10 @@ export class ScanAnimation extends BaseScriptComponent {
       if (this.button !== null) this.button.inactive = true;
       return;
     }
-    print('[ScanAnimation] 就绪：按钮已显示，叠加层已隐藏，元件 ' + this.revealOrder.length + ' 个');
+    print(
+      '[ScanAnimation] 就绪：按钮已显示，叠加层已隐藏，元件 ' + this.revealOrder.length + ' 个，板面 ' +
+        this.boardWcm + ' × ' + this.boardHcm + ' cm',
+    );
   }
 
   /** 在场景预置的宿主节点上创建 UIKit Button */
@@ -224,7 +232,7 @@ export class ScanAnimation extends BaseScriptComponent {
     // 播放期间按钮不可再点
     if (this.button !== null) this.button.inactive = true;
     this.ensureScanLine();
-    this.setScanLineZ(-BOARD_CM / 2 - SCAN_OVERSHOOT_CM);
+    this.setScanLineZ(-this.boardHcm / 2 - SCAN_OVERSHOOT_CM);
     this.setScanLineVisible(true);
     this.updateEvent = this.createEvent('UpdateEvent');
     this.updateEvent.bind(() => this.onUpdate());
@@ -237,13 +245,13 @@ export class ScanAnimation extends BaseScriptComponent {
     if (this.phase !== 'playing') return;
     this.elapsed += Math.min(0.1, getDeltaTime());
     const t = Math.min(1, this.elapsed / this.duration);
-    const z0 = -BOARD_CM / 2 - SCAN_OVERSHOOT_CM;
-    const z1 = BOARD_CM / 2 + SCAN_OVERSHOOT_CM;
+    const z0 = -this.boardHcm / 2 - SCAN_OVERSHOOT_CM;
+    const z1 = this.boardHcm / 2 + SCAN_OVERSHOOT_CM;
     const z = z0 + (z1 - z0) * t;
     this.setScanLineZ(z);
 
-    // 扫描线越过元件中心 v 时点亮该元件
-    const lineV = z / BOARD_CM + 0.5;
+    // 扫描线越过元件中心 v 时点亮该元件（v 对应板高方向）
+    const lineV = z / this.boardHcm + 0.5;
     while (this.revealIndex < this.revealOrder.length && this.revealOrder[this.revealIndex].v <= lineV) {
       this.overlay.revealComponent(this.revealOrder[this.revealIndex].ref);
       this.revealIndex++;
@@ -293,10 +301,10 @@ export class ScanAnimation extends BaseScriptComponent {
     };
     const line = mk('ScanLine', SCAN_ORDER);
     line.mat.mainPass.baseColor = SCAN_COLOR;
-    line.obj.getTransform().setLocalScale(new vec3(BOARD_CM + 0.3, 1, SCAN_LINE_THICK));
+    line.obj.getTransform().setLocalScale(new vec3(this.boardWcm + 0.3, 1, SCAN_LINE_THICK));
     const trail = mk('ScanTrail', SCAN_ORDER - 1);
     trail.mat.mainPass.baseColor = SCAN_TRAIL_COLOR;
-    trail.obj.getTransform().setLocalScale(new vec3(BOARD_CM, 1, SCAN_TRAIL_LEN));
+    trail.obj.getTransform().setLocalScale(new vec3(this.boardWcm, 1, SCAN_TRAIL_LEN));
     this.lineObj = line.obj;
     this.lineMat = line.mat;
     this.trailObj = trail.obj;

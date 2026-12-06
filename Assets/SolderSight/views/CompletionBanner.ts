@@ -19,9 +19,12 @@
 //
 // 生命周期：onAwake 只绑定事件；创建节点与组件在 OnStartEvent 之后。
 
+import { formatCompletion } from '../logic/coords';
+import { getActiveBoard } from './ActiveBoard';
+
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
-/** 文字高度（厘米），约 1 cm，板子 50 mm 宽，文字总宽约 7~8 cm */
+/** 文字高度（厘米），约 1 cm，文字总宽约 7~8 cm */
 const TEXT_EM_CM = 1.0;
 /** 文字渲染顺序，高于叠加层文字（40）与扫描线（50） */
 const ORDER_BANNER = 60;
@@ -42,10 +45,6 @@ export class CompletionBanner extends BaseScriptComponent {
   @input
   @hint('仅调试：启动即显示提示，演示完请关回（默认关）')
   debugShow: boolean = false;
-
-  @input
-  @hint('仅调试：debugShow 使用的元件总数')
-  debugTotal: number = 24;
 
   private textObj: SceneObject | null = null;
   private text: Text | null = null;
@@ -95,7 +94,8 @@ export class CompletionBanner extends BaseScriptComponent {
     print('[CompletionBanner] 就绪：提示已隐藏');
     if (this.debugShow) {
       print('[CompletionBanner] 调试开关已开启，显示提示（演示完请关回）');
-      this.show(this.debugTotal);
+      // 元件总数取自当前板子的 Board_Data
+      this.show(getActiveBoard().components.length);
     }
   }
 
@@ -108,7 +108,7 @@ export class CompletionBanner extends BaseScriptComponent {
       return;
     }
     const n = Number.isFinite(total) && total >= 0 ? Math.floor(total) : 0;
-    this.text.text = n > 0 ? 'All ' + n + ' soldered' : 'All soldered';
+    this.text.text = n > 0 ? formatCompletion(n) : 'All soldered';
     if (this.shown) {
       return;
     }

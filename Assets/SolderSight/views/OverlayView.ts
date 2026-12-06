@@ -27,12 +27,10 @@
 import { Board, Component as BoardComponent, PadRef, StepState } from '../logic/types';
 import { BoardRepository } from '../logic/repository';
 import { createState, padKey, visiblePads } from '../logic/stepController';
-import { boardData } from '../data/board_data';
+import { getActiveBoard, getBoardDims } from './ActiveBoard';
 
 // ---------- 常量（单位：厘米，除非另有说明） ----------
 
-/** 板子边长（厘米） */
-const BOARD_CM = 5;
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
 
@@ -106,14 +104,6 @@ function displayValue(c: BoardComponent): string {
   if (c.type === 'testpoint') return 'TP';
   const i = c.value.indexOf('_');
   return i > 0 ? c.value.substring(0, i) : c.value;
-}
-
-function uToX(u: number): number {
-  return (u - 0.5) * BOARD_CM;
-}
-
-function vToZ(v: number): number {
-  return (v - 0.5) * BOARD_CM;
 }
 
 // ---------- 叠加元素：矩形片（Plane 网格） ----------
@@ -366,6 +356,9 @@ export class OverlayView extends BaseScriptComponent {
   @hint('调试：启动时先预完成多少个焊盘（用于截图检查部分完成状态）')
   debugPreComplete: number = 0;
 
+  /** 当前板子的宽高（厘米），initialize 时由 Board_Data 设置 */
+  private boardWcm: number = 0;
+  private boardHcm: number = 0;
   private root: SceneObject | null = null;
   private comps: CompVis[] = [];
   private byKey: Map<string, PadVis> = new Map();
@@ -418,6 +411,15 @@ export class OverlayView extends BaseScriptComponent {
       print('[OverlayView] 错误：板子数据校验失败，不绘制叠加层：' + String(e));
       return;
     }
+    try {
+      const d = getBoardDims(board);
+      this.boardWcm = d.widthCm;
+      this.boardHcm = d.heightCm;
+    } catch (e) {
+      print('[OverlayView] 错误：板子宽高不合法，不绘制叠加层：' + String(e));
+      return;
+    }
+    print('[OverlayView] 叠加层尺寸 ' + this.boardWcm + ' × ' + this.boardHcm + ' cm');
     this.clearAll();
     this.buildAll(board);
     this.root!.enabled = this.shown;
@@ -546,6 +548,16 @@ export class OverlayView extends BaseScriptComponent {
 
   // ---------- 构建 ----------
 
+  /** 板面 u → 局部 X（厘米）：宽度方向，原点在板子中心 */
+  private uToX(u: number): number {
+    return (u - 0.5) * this.boardWcm;
+  }
+
+  /** 板面 v → 局部 Z（厘米）：高度方向，原点在板子中心 */
+  private vToZ(v: number): number {
+    return (v - 0.5) * this.boardHcm;
+  }
+
   private clearAll(): void {
     if (this.root !== null) {
       this.root.destroy();
@@ -622,8 +634,8 @@ export class OverlayView extends BaseScriptComponent {
     let z0 = 1e9;
     let z1 = -1e9;
     for (const p of c.pads) {
-      const cx = uToX(p.u);
-      const cz = vToZ(p.v);
+      const cx = this.uToX(p.u);
+      const cz = this.vToZ(p.v);
       const hw = p.w_mm / 20;
       const hh = p.h_mm / 20;
       padBoxes.push({ x0: cx - hw, x1: cx + hw, z0: cz - hh, z1: cz + hh, owner: c.ref });
@@ -641,7 +653,7 @@ export class OverlayView extends BaseScriptComponent {
       padBoxes,
       labelW: w,
       labelH: h,
-      labelPos: { x: uToX(c.center.u), z: vToZ(c.center.v) },
+      labelPos: { x: this.uToX(c.center.u), z: this.vToZ(c.center.v) },
     };
   }
 
@@ -652,8 +664,8 @@ export class OverlayView extends BaseScriptComponent {
   /** 为标签选位置：先用理想位置，冲突时按圈层向外找最近的不冲突位置 */
   private placeLabel(info: CompInfo, placed: Box[], padBoxes: Box[]): { x: number; z: number } {
     const c = info.comp;
-    let px = uToX(c.center.u);
-    let pz = vToZ(c.center.v);
+    let px = this.uToX(c.center.u);
+    let pz = this.vToZ(c.center.v);
     if (c.polarity !== undefined && c.ref !== U13_REF) {
       // 有线框箭头的元件：数值放在线框下方，避免压住箭头
       pz = info.bbox.z1 + OUTLINE_MARGIN + info.labelH * 0.6;
@@ -669,10 +681,11 @@ export class OverlayView extends BaseScriptComponent {
       [1, 1],
       [-1, 1],
     ];
-    const half = BOARD_CM / 2;
+    const halfW = this.boardWcm / 2;
+    const halfH = this.boardHcm / 2;
     const fits = (x: number, z: number, avoidPads: boolean): boolean => {
       const b = this.labelBox(x, z, info.labelW, info.labelH, c.ref);
-      if (b.x0 < -half || b.x1 > half || b.z0 < -half || b.z1 > half) return false;
+      if (b.x0 < -halfW || b.x1 > halfW || b.z0 < -halfH || b.z1 > halfH) return false;
       for (const o of placed) {
         if (boxesOverlap(b, o, 0.01)) return false;
       }
@@ -717,7 +730,7 @@ export class OverlayView extends BaseScriptComponent {
 
     const pads: PadVis[] = [];
     for (const p of c.pads) {
-      const q = this.mkQuad(cr, 'Pad_' + p.id, uToX(p.u), LIFT_PAD, vToZ(p.v), p.w_mm / 10, p.h_mm / 10, 0, ORDER_PAD);
+      const q = this.mkQuad(cr, 'Pad_' + p.id, this.uToX(p.u), LIFT_PAD, this.vToZ(p.v), p.w_mm / 10, p.h_mm / 10, 0, ORDER_PAD);
       const pv: PadVis = { id: p.id, key: padKey({ ref: c.ref, padId: p.id } as PadRef), quad: q, flashT: 0, wasDone: false };
       pads.push(pv);
       this.byKey.set(pv.key, pv);
@@ -737,8 +750,8 @@ export class OverlayView extends BaseScriptComponent {
       lines.push(this.mkLine(cr, 'OutlineL', lx0, lz0, lx0, lz1));
       lines.push(this.mkLine(cr, 'OutlineR', lx1, lz0, lx1, lz1));
       // 箭头：由元件中心指向 pin1，尖端落在 pin1 一侧
-      const cx = uToX(c.center.u);
-      const cz = vToZ(c.center.v);
+      const cx = this.uToX(c.center.u);
+      const cz = this.vToZ(c.center.v);
       // 方向取法：
       //   1) 有 polarity：取 polarity.pin1 相对元件中心的方向；
       //   2) 无 polarity（U13）：取 id 为 "1" 的焊盘相对元件中心的方向；
@@ -758,8 +771,8 @@ export class OverlayView extends BaseScriptComponent {
         }
       }
       if (pin1U !== null && pin1V !== null) {
-        dx = uToX(pin1U) - cx;
-        dz = vToZ(pin1V) - cz;
+        dx = this.uToX(pin1U) - cx;
+        dz = this.vToZ(pin1V) - cz;
       } else {
         const th = (c.rotation * Math.PI) / 180;
         dx = Math.cos(th) * 0.1;
@@ -792,8 +805,8 @@ export class OverlayView extends BaseScriptComponent {
     }
 
     // 标签偏离元件中心较远时画一条细引线，避免数值被误认为属于相邻元件
-    const lcx = uToX(c.center.u);
-    const lcz = vToZ(c.center.v);
+    const lcx = this.uToX(c.center.u);
+    const lcz = this.vToZ(c.center.v);
     const off = Math.sqrt((info.labelPos.x - lcx) ** 2 + (info.labelPos.z - lcz) ** 2);
     if (off > this.labelEmCm * 0.45) {
       lines.push(this.mkLine(cr, 'Leader', lcx, lcz, info.labelPos.x, info.labelPos.z));
@@ -927,6 +940,7 @@ export class OverlayView extends BaseScriptComponent {
   // ---------- 调试 ----------
 
   private runDebugInit(): void {
+    const boardData = getActiveBoard();
     this.initialize(boardData);
     let s = createState(boardData);
     if (this.debugExpertMode) {

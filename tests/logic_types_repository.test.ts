@@ -44,7 +44,15 @@ describe('BoardRepository', () => {
     expect(logs[0]).toContain('board.json');
   });
   it('元件数量不符、位号重复、含网络名均抛错', () => {
-    expect(() => BoardRepository.fromObject('b', board(23), { logger: silent })).toThrow(/24/);
+    // 数据自带 component_count 与实际数量不符
+    const counted = { ...board(23), component_count: 24 };
+    expect(() => BoardRepository.fromObject('b', counted, { logger: silent })).toThrow(
+      /元件数量应为 24，实际为 23/,
+    );
+    // 显式传入 expectedComponentCount 优先于数据中的 component_count
+    expect(() =>
+      BoardRepository.fromObject('b', board(23), { expectedComponentCount: 24, logger: silent }),
+    ).toThrow(/元件数量应为 24，实际为 23/);
     const dup = board(2);
     dup.components[1].ref = 'R1';
     expect(() =>
@@ -55,6 +63,10 @@ describe('BoardRepository', () => {
     expect(() =>
       BoardRepository.fromObject('b', withNet, { expectedComponentCount: null, logger: silent }),
     ).toThrow(/网络名/);
+  });
+  it('无 component_count 且未显式传入时不校验元件数', () => {
+    const repo = BoardRepository.fromObject('b', board(23), { logger: silent });
+    expect(repo.getComponents()).toHaveLength(23);
   });
   it('焊盘轻微溢出仅告警，严重溢出抛错', () => {
     const logs: string[] = [];

@@ -31,15 +31,13 @@ import WorldCameraFinderProvider from 'InteractionKit.lspkg/Providers/CameraProv
 import { Component as BoardComponent, TipEntry } from '../logic/types';
 import { BoardRepository, TipsRepository } from '../logic/repository';
 import { resolveTip } from '../logic/tipResolver';
-import { boardData } from '../data/board_data';
 import { tipsData } from '../data/tips_data';
+import { getActiveBoard, getBoardDims, BoardDims } from './ActiveBoard';
 import { VirtualIronBehavior } from './VirtualIronBehavior';
 import { AiHintService } from './AiHintService';
 
 /** Text.size 与世界空间 em 高度（厘米）的换算：em = size / 43.886 */
 const TEXT_SIZE_PER_CM = 43.886;
-/** 板面边长（毫米），用于靠近判断 */
-const BOARD_MM = 50;
 /** 渲染顺序：底板、文字，均高于叠加层文字（40）与扫描线（50）与完成提示（60） */
 const ORDER_BG = 70;
 const ORDER_TEXT = 71;
@@ -213,7 +211,7 @@ export class TipCardView extends BaseScriptComponent {
     if (this.debugShow) {
       print('[TipCardView] 调试开关已开启，显示 ' + this.debugRef + ' 的提示卡（演示完请关回）');
       try {
-        const repo = BoardRepository.fromObject('board_data.ts', boardData);
+        const repo = BoardRepository.fromObject('board_data.ts', getActiveBoard());
         const c = repo.getComponent(this.debugRef);
         if (c === undefined) {
           print('[TipCardView] 错误：调试位号不存在：' + this.debugRef);
@@ -458,11 +456,17 @@ export class TipCardView extends BaseScriptComponent {
     if (this.manualNear || isNull(this.ironBehavior)) return;
     const t = this.ironBehavior.getTip();
     let near = false;
-    if (t !== null) {
+    let dims: BoardDims | null = null;
+    try {
+      dims = getBoardDims(getActiveBoard());
+    } catch (e) {
+      print('[TipCardView] 错误：读取板子宽高失败，按未靠近处理：' + String(e));
+    }
+    if (t !== null && dims !== null) {
       const m = this.nearMarginMm >= 0 ? this.nearMarginMm : 0;
       near =
-        t.xMm >= -m && t.xMm <= BOARD_MM + m &&
-        t.yMm >= -m && t.yMm <= BOARD_MM + m &&
+        t.xMm >= -m && t.xMm <= dims.widthMm + m &&
+        t.yMm >= -m && t.yMm <= dims.heightMm + m &&
         t.heightMm <= this.nearHeightMm;
     }
     if (near !== this.near) {

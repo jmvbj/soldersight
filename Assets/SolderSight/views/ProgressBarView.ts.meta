@@ -51,6 +51,6 @@
       {}
   InputLines:
     - '// @input Asset.Font font {"hint":"可选：字体资源；留空使用默认字体"}'
-    - '// @input float barWidthCm = 5 {"hint":"进度条宽度（厘米），默认与板子同宽 5"}'
+    - '// @input float barWidthCm = 5 {"hint":"后备宽度（厘米）：仅当板子数据宽高不可用时使用；正常情况下进度条与板子同宽（取自 Board_Data）"}'
     - '// @input float barHeightCm = 0.6 {"hint":"进度条高度（厘米）"}'
     - '// @input bool debugShow {"hint":"仅调试：启动即显示示例进度，演示完请关回（默认关）"}'

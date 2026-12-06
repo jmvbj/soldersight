@@ -14,6 +14,9 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from parse_pcb import parse_board  # noqa: E402
 
+# 合成板框（Edge.Cuts 矩形），第二版 Parser 缺少它会退出码 1
+EDGE_CUTS = '(gr_rect (start 0 0) (end 100 80) (layer "Edge.Cuts"))'
+
 PREFIXES = ["R", "C", "D", "U", "Q", "J", "TP"]
 LAYERS = ["F.Cu", "B.Cu"]
 
@@ -50,7 +53,8 @@ def render_footprint(ref, prefix, layer, x, y, rot, pads):
 
 def build_pcb(specs):
     """按序号生成唯一位号，拼装合成 PCB 文本，返回 (文本, B.Cu 位号集合, 全部位号集合)。"""
-    parts = ['(kicad_pcb (version 20240108) (generator "test")\n']
+    # 第二版 Parser 要求必须有 Edge.Cuts 板框，合成 PCB 补一个矩形板框
+    parts = ['(kicad_pcb (version 20240108) (generator "test")\n' + EDGE_CUTS + "\n"]
     back, all_refs = set(), set()
     for i, (prefix, layer, x, y, rot, pads) in enumerate(specs, start=1):
         ref = "%s%d" % (prefix, i)

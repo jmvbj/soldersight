@@ -1,4 +1,8 @@
 {
+  "schema_version": 2,
+  "board_id": "252aca63",
+  "component_count": 24,
+  "side": "B.Cu",
   "board": {
     "width_mm": 50.0,
     "height_mm": 50.0,
@@ -7,7 +11,6 @@
     "y_min": 77.8,
     "y_max": 127.8
   },
-  "side": "B.Cu",
   "components": [
     {
       "ref": "R1",

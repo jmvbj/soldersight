@@ -24,9 +24,9 @@ import { Board, Component as BoardComponent, Dwell, Mode, PadRef, StepState } fr
 import { BoardRepository, TipsRepository } from '../logic/repository';
 import { completePad, createState, isAllDone, padKey, selectTarget, setMode } from '../logic/stepController';
 import { createDwell, tickDwell } from '../logic/dwellTracker';
-import { boardData } from '../data/board_data';
+import { uvToBoardMmXY } from '../logic/coords';
 import { tipsData } from '../data/tips_data';
-import { BOARD_SIZE_MM } from './VirtualTable';
+import { getActiveBoard } from './ActiveBoard';
 import { OverlayView } from './OverlayView';
 import { ScanAnimation } from './ScanAnimation';
 import { ModeToggle } from './ModeToggle';
@@ -142,6 +142,7 @@ export class MainController extends BaseScriptComponent {
     }
 
     // 1) 加载并校验数据（JSON 资源加载不可用，使用后备模块 board_data.ts / tips_data.ts）
+    const boardData = getActiveBoard();
     try {
       BoardRepository.fromObject('board_data.ts', boardData, { logger: (m) => print(TAG + ' ' + m) });
     } catch (e) {
@@ -155,7 +156,12 @@ export class MainController extends BaseScriptComponent {
       print(TAG + ' 错误：焊接建议数据加载失败（tips_data.ts），提示卡将降级显示：' + String(e));
     }
     this.board = boardData;
-    this.indexBoard(boardData);
+    try {
+      this.indexBoard(boardData);
+    } catch (e) {
+      this.fail('板子宽高不合法，无法换算焊盘坐标：' + String(e));
+      return;
+    }
 
     // 2) 初始状态：新手模式
     this.state = createState(boardData);
@@ -220,10 +226,14 @@ export class MainController extends BaseScriptComponent {
   private indexBoard(board: Board): void {
     this.padPos = new Map();
     this.componentByRef = new Map();
+    const w = board.board.width_mm;
+    const h = board.board.height_mm;
     for (const c of board.components) {
       this.componentByRef.set(c.ref, c);
       for (const p of c.pads) {
-        this.padPos.set(padKey({ ref: c.ref, padId: p.id }), { xMm: p.u * BOARD_SIZE_MM, yMm: p.v * BOARD_SIZE_MM });
+        // x = u * 板宽，y = v * 板高（宽高不合法时 uvToBoardMmXY 抛错，由调用方处理）
+        const mm = uvToBoardMmXY(p.u, p.v, w, h);
+        this.padPos.set(padKey({ ref: c.ref, padId: p.id }), { xMm: mm.x, yMm: mm.y });
       }
     }
   }

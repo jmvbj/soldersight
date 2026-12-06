@@ -84,7 +84,9 @@ def pcb_text(draw) -> str:
         layers.append("B.Cu")
     fps = [draw(footprint_text(layer, i + 1)) for i, layer in enumerate(layers)]
     nets = " ".join('(net %d "%s")' % (i, draw(net_name_st)) for i in range(1, 4))
-    return "(kicad_pcb (version 20240108) %s %s)" % (nets, " ".join(fps))
+    # 第二版 Parser 要求 Edge.Cuts 板框：矩形与元件坐标范围一致
+    edge = '(gr_rect (start 192.7 77.8) (end 242.7 127.8) (layer "Edge.Cuts"))'
+    return "(kicad_pcb (version 20240108) %s %s %s)" % (edge, nets, " ".join(fps))
 
 
 def _walk(obj: Any, path: str = "$"):

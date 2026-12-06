@@ -31,7 +31,7 @@ import { Button } from 'UIKit.lspkg/Scripts/Components/Button/Button';
 import { addContentToElement } from 'UIKit.lspkg/Scripts/Components/Content/ElementContentFactory';
 import { createDwell, tickDwell, DEFAULT_DWELL_THRESHOLD_S } from '../logic/dwellTracker';
 import { Dwell } from '../logic/types';
-import { VirtualTable, BOARD_SIZE_MM } from './VirtualTable';
+import { VirtualTable } from './VirtualTable';
 import { DwellIndicator } from './DwellIndicator';
 
 /** 烙铁尖在板面上的状态（毫米坐标原点在贴图左上角，x 向右、y 向下） */
@@ -236,8 +236,9 @@ export class VirtualIronBehavior extends BaseScriptComponent {
     this.setConfirmVisible(false);
 
     if (this.debugLog) this.selfCheck();
-    if (this.debugDwell && !isNull(this.virtualTable)) {
-      this.setTargetMm(this.debugTargetU * BOARD_SIZE_MM, this.debugTargetV * BOARD_SIZE_MM);
+    const dbgSize = !isNull(this.virtualTable) ? this.virtualTable.getBoardSizeMm() : null;
+    if (this.debugDwell && dbgSize !== null) {
+      this.setTargetMm(this.debugTargetU * dbgSize.widthMm, this.debugTargetV * dbgSize.heightMm);
       if (!isNull(this.dwellIndicator)) {
         this.dwellIndicator.setTargetUv(this.debugTargetU, this.debugTargetV);
       }
@@ -376,10 +377,11 @@ export class VirtualIronBehavior extends BaseScriptComponent {
     if (isNull(this.virtualTable) || isNull(this.ironTip)) return null;
     try {
       const r = this.virtualTable.worldToBoardMm(this.ironTip.getTransform().getWorldPosition());
-      if (r === null) return null;
+      const size = this.virtualTable.getBoardSizeMm();
+      if (r === null || size === null) return null;
       return {
-        u: r.x / BOARD_SIZE_MM,
-        v: r.y / BOARD_SIZE_MM,
+        u: r.x / size.widthMm,
+        v: r.y / size.heightMm,
         xMm: r.x,
         yMm: r.y,
         heightMm: r.height,
@@ -433,8 +435,10 @@ export class VirtualIronBehavior extends BaseScriptComponent {
 
   /** 仅调试：自己跑停留计时并驱动圆环，用于在 7.1 接线前验证 */
   private runDebugDwell(): void {
-    if (isNull(this.dwellIndicator)) return;
-    const dist = this.distanceToMm(this.debugTargetU * BOARD_SIZE_MM, this.debugTargetV * BOARD_SIZE_MM);
+    if (isNull(this.dwellIndicator) || isNull(this.virtualTable)) return;
+    const size = this.virtualTable.getBoardSizeMm();
+    if (size === null) return;
+    const dist = this.distanceToMm(this.debugTargetU * size.widthMm, this.debugTargetV * size.heightMm);
     const dt = Math.min(0.1, getDeltaTime());
     const r = tickDwell(this.dwell, dt, dist, this.debugToleranceMm);
     this.dwell = r.dwell;

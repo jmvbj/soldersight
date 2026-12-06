@@ -1,7 +1,10 @@
 // 由 tools/parse_pcb.py 生成的后备数据模块（data/board.json 加载失败时使用），请勿手工修改
 import { Board } from '../logic/types';
-
 export const boardData: Board = {
+  "schema_version": 2,
+  "board_id": "252aca63",
+  "component_count": 24,
+  "side": "B.Cu",
   "board": {
     "width_mm": 50.0,
     "height_mm": 50.0,
@@ -10,7 +13,6 @@ export const boardData: Board = {
     "y_min": 77.8,
     "y_max": 127.8
   },
-  "side": "B.Cu",
   "components": [
     {
       "ref": "R1",

@@ -24,6 +24,7 @@ FOOTPRINTS = [
     "TestPoint:TestPoint_Pad_D1.0mm", "Misc:Unknown", "",
 ]
 LAYERS = ["B.Cu", "F.Cu"]
+EDGE_CUTS = '(gr_rect (start -500 -500) (end 500 500) (layer "Edge.Cuts"))'
 
 coord = st.floats(min_value=-500, max_value=500, allow_nan=False, allow_infinity=False)
 rot_st = st.sampled_from([0, 90, 180, 270, 45.5])
@@ -54,7 +55,8 @@ def footprint_text(draw):
 def pcb_text(draw):
     """生成含 0~30 个随机 footprint 的 .kicad_pcb 文本。"""
     fps = draw(st.lists(footprint_text(), min_size=0, max_size=30))
-    return "(kicad_pcb (version 20240108) %s)" % " ".join(fps)
+    # 第二版 Parser 要求 Edge.Cuts 板框
+    return "(kicad_pcb (version 20240108) %s %s)" % (EDGE_CUTS, " ".join(fps))
 
 
 @settings(max_examples=200, deadline=None)
@@ -98,12 +100,23 @@ def test_cli_printed_stats_sum_equals_total(text):
     assert code == 0
 
     lines = buf.getvalue().splitlines()
-    total = int(re.search(r"共 (\d+) 个", lines[0]).group(1))
+    # 第二版输出多了 "已输出"、"板框" 行，总数在 "板面：... 元件共 N 个" 行
+    total = int(re.search(r"元件共 (\d+) 个", buf.getvalue()).group(1))
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("各类型数量统计")) + 1
     stat_sum = 0
-    for ln in lines[2:]:
+    for ln in lines[start:]:
         if ln.startswith("警告"):
             continue
         m = re.match(r"^\s+\S+\s+(\d+)$", ln)
         if m:
             stat_sum += int(m.group(1))
     assert stat_sum == total
+
+def test_cli_without_edge_cuts_exits_1(tmp_path):
+    """无 Edge.Cuts 时退出码 1（错误路径，不属于统计守恒）。"""
+    pcb = tmp_path / "t.kicad_pcb"
+    pcb.write_text('(kicad_pcb (version 20240108) (footprint "X" (layer "B.Cu") '
+                   '(at 1 1 0) (property "Reference" "R1") (property "Value" "1k")))',
+                   encoding="utf-8")
+    assert parse_pcb.main([str(pcb), "-o", str(tmp_path / "o.json")]) == 1
+    assert not (tmp_path / "o.json").exists()

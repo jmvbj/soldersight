@@ -35,7 +35,11 @@ export class DataLoadError extends Error {
 
 /** 校验选项 */
 export interface BoardLoadOptions {
-  /** 期望的元件数量，默认 24；传 null 跳过数量检查 */
+  /**
+   * 期望的元件数量。
+   * 缺省（undefined）时以 Board_Data 的 component_count 为准，该字段缺失（第一版数据）则不校验；
+   * 显式传入数值则以其为准；传 null 跳过数量检查。
+   */
   expectedComponentCount?: number | null;
   logger?: Logger;
 }
@@ -119,15 +123,27 @@ export class BoardRepository {
     options: BoardLoadOptions = {},
   ): BoardRepository {
     const logger = options.logger ?? defaultLogger;
-    const expected =
-      options.expectedComponentCount === undefined
-        ? 24
-        : options.expectedComponentCount;
 
     if (!isObject(data)) fail(source, '根节点不是对象', logger);
     if (containsNetField(data)) fail(source, '数据中不应包含网络名字段', logger);
-    if (data.side !== 'B.Cu') {
-      fail(source, `side 必须为 "B.Cu"，收到 ${JSON.stringify(data.side)}`, logger);
+    if (data.side !== 'B.Cu' && data.side !== 'F.Cu') {
+      fail(source, `side 必须为 "F.Cu" 或 "B.Cu"，收到 ${JSON.stringify(data.side)}`, logger);
+    }
+
+    // 期望元件数：显式选项优先；否则取数据自带的 component_count；都没有则不校验
+    let expected: number | null;
+    if (options.expectedComponentCount !== undefined) {
+      expected = options.expectedComponentCount;
+    } else if (data.component_count === undefined) {
+      expected = null;
+    } else if (
+      isFiniteNumber(data.component_count) &&
+      Number.isInteger(data.component_count) &&
+      data.component_count >= 0
+    ) {
+      expected = data.component_count;
+    } else {
+      fail(source, `component_count 不是非负整数: ${JSON.stringify(data.component_count)}`, logger);
     }
 
     const info = data.board;

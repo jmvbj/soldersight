@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """背面（B.Cu）非对称元件焊盘方向回归测试（任务 6.9）。
 
 KiCad 对 B.Cu footprint 存储的焊盘局部坐标已是翻面后的坐标，
@@ -24,6 +24,14 @@ PCB_PATH = os.environ.get(
 )
 
 
+# 合成板框：第二版 Parser 要求 Edge.Cuts；与第一版真实板框一致，且包含测试用坐标 (220, 100)
+FRAME = parse_pcb.Frame(192.7, 242.7, 77.8, 127.8)
+EDGE_CUTS = (
+    '(gr_rect (start %s %s) (end %s %s) (layer "Edge.Cuts"))'
+    % (FRAME.x_min, FRAME.y_min, FRAME.x_max, FRAME.y_max)
+)
+
+
 def _board(ref, prefix_fp, fx, fy, rot, pads):
     """构造只含一个 B.Cu footprint 的最小 PCB 文本并解析。"""
     pad_txt = "".join(
@@ -31,15 +39,15 @@ def _board(ref, prefix_fp, fx, fy, rot, pads):
         for pid, px, py in pads
     )
     text = (
-        '(kicad_pcb (footprint "%s" (layer "B.Cu") (at %s %s %s) '
+        '(kicad_pcb %s (footprint "%s" (layer "B.Cu") (at %s %s %s) '
         '(property "Reference" "%s") (property "Value" "x") %s))'
-        % (prefix_fp, fx, fy, rot, ref, pad_txt)
+        % (EDGE_CUTS, prefix_fp, fx, fy, rot, ref, pad_txt)
     )
     return parse_pcb.parse_board(text)["components"][0]
 
 
 def _abs_xy(pad):
-    return parse_pcb.from_uv(pad["u"], pad["v"])
+    return parse_pcb.from_uv(pad["u"], pad["v"], FRAME, "B.Cu")
 
 
 @pytest.mark.parametrize("rot,local,expected", [

@@ -8,7 +8,17 @@ export type ComponentType =
   | 'ic'
   | 'transistor'
   | 'connector'
-  | 'testpoint';
+  | 'testpoint'
+  | 'res_0402'
+  | 'res_0805'
+  | 'res_1206'
+  | 'cap_1206'
+  | 'cap_electrolytic'
+  | 'sot23_5'
+  | 'ic_soic'
+  | 'ic_qfn'
+  | 'through_hole'
+  | 'other';
 
 /** 全部合法的元件类型，用于数据校验 */
 export const COMPONENT_TYPES: readonly ComponentType[] = [
@@ -19,6 +29,16 @@ export const COMPONENT_TYPES: readonly ComponentType[] = [
   'transistor',
   'connector',
   'testpoint',
+  'res_0402',
+  'res_0805',
+  'res_1206',
+  'cap_1206',
+  'cap_electrolytic',
+  'sot23_5',
+  'ic_soic',
+  'ic_qfn',
+  'through_hole',
+  'other',
 ];
 
 /** 烙铁头类型 */
@@ -72,9 +92,18 @@ export interface BoardInfo {
 }
 
 /** board.json 的整体结构 */
+/** 被指导焊接的板面 */
+export type BoardSide = 'F.Cu' | 'B.Cu';
+
 export interface Board {
+  /** 第一版数据缺失该字段 */
+  schema_version?: number;
+  /** 第一版数据缺失该字段，可由 computeBoardId 现算 */
+  board_id?: string;
+  /** 第一版数据缺失该字段，缺失时 Repository 不校验元件数 */
+  component_count?: number;
   board: BoardInfo;
-  side: 'B.Cu';
+  side: BoardSide;
   components: Component[];
 }
 
@@ -84,7 +113,14 @@ export interface TipEntry {
   tip: TipShape;
   points: string[];
   polarity_note?: string;
+  /** 英文要点（v2 新增，可选；缺失时回退中文 points） */
+  points_en?: string[];
+  /** 英文极性说明（v2 新增，可选；缺失时回退中文 polarity_note） */
+  polarity_note_en?: string;
 }
+
+/** 提示卡显示语言 */
+export type Language = 'en' | 'zh';
 
 /** tips.json 的整体结构 */
 export type Tips = Partial<Record<ComponentType, TipEntry>>;

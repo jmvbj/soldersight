@@ -2,10 +2,12 @@
 """Parser 单元测试（快照）：对真实 esp.kicad_pcb 做固定值校验。
 
 Validates: Requirements 2.2, 2.4, 2.8, 2.10, 11.8
+第二版补充：Requirements 1.5, 1.6, 2.6, 2.7, 3.3, 4.1, 24.1
 """
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +25,8 @@ PCB_PATH = os.environ.get(
     os.path.join(os.path.dirname(ROOT), "esp.kicad_pcb"),
 )
 PARSER = os.path.join(TOOLS, "parse_pcb.py")
+# 第一版提交的 board.json 副本（不依赖会被重新生成的 Assets 下数据文件）
+V1_BOARD_JSON = os.path.join(os.path.dirname(__file__), "fixtures", "board_v1.json")
 
 # 真实文件背面各类型数量（电阻为 11，而非需求文字中的 12）
 EXPECTED_COUNTS = {
@@ -39,7 +43,8 @@ EXPECTED_COUNTS = {
 UTF8_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 
 needs_pcb = pytest.mark.skipif(
-    not os.path.isfile(PCB_PATH), reason="本地不存在真实 esp.kicad_pcb（该文件不入库）"
+    not os.path.isfile(PCB_PATH),
+    reason="SOLDERSIGHT_PCB 未设置且本地不存在真实 esp.kicad_pcb（该文件不入库）",
 )
 
 
@@ -67,13 +72,55 @@ def test_no_unknown_type_and_no_warnings(board):
 
 
 @needs_pcb
-def test_board_outline_is_50x50(board):
+def test_board_frame_matches_edge_cuts_bbox(board):
+    """板框来自 Edge.Cuts 包围盒（替换第一版写死 50x50 常量的断言）。"""
+    with open(PCB_PATH, "r", encoding="utf-8") as f:
+        pcb = parse_pcb.tokenize_parse(f.read())[0]
+    pts = parse_pcb.edge_cut_points(pcb)
+    assert pts, "真实 PCB 应含 Edge.Cuts 图元"
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     b = board["board"]
-    assert (b["x_min"], b["x_max"]) == (192.7, 242.7)
-    assert (b["y_min"], b["y_max"]) == (77.8, 127.8)
-    assert b["width_mm"] == 50.0 and b["height_mm"] == 50.0
-    assert b["x_max"] - b["x_min"] == pytest.approx(50.0)
-    assert b["y_max"] - b["y_min"] == pytest.approx(50.0)
+    assert b["x_min"] == pytest.approx(min(xs), abs=1e-4)
+    assert b["x_max"] == pytest.approx(max(xs), abs=1e-4)
+    assert b["y_min"] == pytest.approx(min(ys), abs=1e-4)
+    assert b["y_max"] == pytest.approx(max(ys), abs=1e-4)
+    assert b["width_mm"] == pytest.approx(b["x_max"] - b["x_min"], abs=1e-4)
+    assert b["height_mm"] == pytest.approx(b["y_max"] - b["y_min"], abs=1e-4)
+
+
+@needs_pcb
+def test_v2_metadata_fields(board):
+    """第二版新增字段：schema_version、component_count、board_id。"""
+    assert board["schema_version"] == 2
+    assert board["component_count"] == len(board["components"]) == 24
+    assert re.fullmatch(r"[0-9a-f]{8}", board["board_id"])
+    assert board["board_id"] == parse_pcb.compute_board_id(board)
+    # 对第一版真实 PCB（背面）的回归快照
+    assert board["board_id"] == "252aca63"
+
+
+@needs_pcb
+def test_default_output_matches_v1_board_json(board):
+    """默认参数输出的位号集合、类型、焊盘 u/v 与第一版 board.json 一致（容差 0.0001）。"""
+    with open(V1_BOARD_JSON, "r", encoding="utf-8") as f:
+        v1 = json.load(f)
+    assert board["side"] == v1["side"]
+    for k, v in v1["board"].items():
+        assert board["board"][k] == pytest.approx(v, abs=1e-4), k
+    new = {c["ref"]: c for c in board["components"]}
+    old = {c["ref"]: c for c in v1["components"]}
+    assert set(new) == set(old)
+    for ref, oc in old.items():
+        nc = new[ref]
+        assert nc["type"] == oc["type"], ref
+        assert nc["group"] == oc["group"], ref
+        assert nc["rotation"] == pytest.approx(oc["rotation"], abs=1e-4), ref
+        assert nc["center"]["u"] == pytest.approx(oc["center"]["u"], abs=1e-4), ref
+        assert nc["center"]["v"] == pytest.approx(oc["center"]["v"], abs=1e-4), ref
+        assert [p["id"] for p in nc["pads"]] == [p["id"] for p in oc["pads"]], ref
+        for np_, op in zip(nc["pads"], oc["pads"]):
+            assert np_["u"] == pytest.approx(op["u"], abs=1e-4), (ref, op["id"])
+            assert np_["v"] == pytest.approx(op["v"], abs=1e-4), (ref, op["id"])
 
 
 @needs_pcb
@@ -86,6 +133,9 @@ def test_cli_outputs_json_and_exit_zero(tmp_path):
     assert r.returncode == 0, r.stderr
     data = json.loads(out.read_text(encoding="utf-8"))
     assert len(data["components"]) == 24
+    assert data["schema_version"] == 2
+    assert data["component_count"] == 24
+    assert re.fullmatch(r"[0-9a-f]{8}", data["board_id"])
     assert "警告" not in r.stdout
 
 
@@ -122,4 +172,3 @@ def test_source_pcb_not_tracked_by_git():
     )
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == ""
-
