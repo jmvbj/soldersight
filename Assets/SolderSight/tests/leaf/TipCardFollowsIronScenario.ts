@@ -12,7 +12,9 @@ export class TipCardFollowsIronScenario extends Scenario {
     await sleep(1500)
     const t = new SolderSightLeafInteractor()
     const main = t.main()
-    await t.pressScanAndWait()
+    await t.resetBoardState()
+    t.resetSettings()
+    await t.alignBoard()
 
     const cur = main.getSnapshot().current!
     t.placeTipAtPad(cur)

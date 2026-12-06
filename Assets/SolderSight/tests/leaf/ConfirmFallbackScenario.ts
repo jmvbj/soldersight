@@ -13,7 +13,9 @@ export class ConfirmFallbackScenario extends Scenario {
     await sleep(1500)
     const t = new SolderSightLeafInteractor()
     const main = t.main()
-    await t.pressScanAndWait()
+    await t.resetBoardState()
+    t.resetSettings()
+    await t.alignBoard()
 
     const host = findSceneObjectByName("IronConfirmButton")
     expect(host === undefined).toBe(false)

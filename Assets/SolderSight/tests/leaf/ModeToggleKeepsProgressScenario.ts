@@ -11,7 +11,9 @@ export class ModeToggleKeepsProgressScenario extends Scenario {
     await sleep(1500)
     const t = new SolderSightLeafInteractor()
     const main = t.main()
-    await t.pressScanAndWait()
+    await t.resetBoardState()
+    t.resetSettings()
+    await t.alignBoard()
 
     // 先真实完成一个焊盘（相对断言：以当前已完成数为基准）
     const before = main.getSnapshot()

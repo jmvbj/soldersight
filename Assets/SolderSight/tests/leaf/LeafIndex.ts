@@ -9,8 +9,11 @@ import {StepAdvanceScenario} from "./StepAdvanceScenario"
 import {TipCardFollowsIronScenario} from "./TipCardFollowsIronScenario"
 import {ModeToggleKeepsProgressScenario} from "./ModeToggleKeepsProgressScenario"
 import {ConfirmFallbackScenario} from "./ConfirmFallbackScenario"
-import {AllDoneScenario} from "./AllDoneScenario"
 import {IkReachScenario} from "./IkReachScenario"
+import {AlignScenario} from "./AlignScenario"
+import {NextBackScenario} from "./NextBackScenario"
+import {PersistenceRestoreScenario} from "./PersistenceRestoreScenario"
+import {AllDoneV2Scenario} from "./AllDoneV2Scenario"
 
 @component
 export class LeafIndex extends BaseScriptComponent {
@@ -22,7 +25,11 @@ export class LeafIndex extends BaseScriptComponent {
     {id: "solder-tipcard-follows-iron", typename: TipCardFollowsIronScenario.getTypeName()},
     {id: "solder-mode-toggle-keeps-progress", typename: ModeToggleKeepsProgressScenario.getTypeName()},
     {id: "solder-confirm-fallback", typename: ConfirmFallbackScenario.getTypeName()},
-    {id: "solder-all-done", typename: AllDoneScenario.getTypeName()},
+    // solder-all-done（AllDoneScenario.ts）已由 solder-all-done-v2 替代，不再注册；文件保留在磁盘上
     {id: "solder-ik-reach", typename: IkReachScenario.getTypeName()},
+    {id: "solder-align", typename: AlignScenario.getTypeName()},
+    {id: "solder-next-back", typename: NextBackScenario.getTypeName()},
+    {id: "solder-persistence-restore", typename: PersistenceRestoreScenario.getTypeName()},
+    {id: "solder-all-done-v2", typename: AllDoneV2Scenario.getTypeName()},
   ]
 }

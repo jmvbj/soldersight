@@ -1,3 +1,5 @@
+// 【已由 solder-all-done-v2（AllDoneV2Scenario.ts）替代，18.3 起不再在 LeafIndex 注册；文件保留以便对照。】
+// 以下为 v1 说明；唯一改动：pressScanAndWait() 改为 alignBoard()，保证文件仍可编译。
 // 完成标准 6：全部焊完后，完成提示 "All 24 soldered" 出现，板上不再有虚拟元件。
 // 逐个真实焊 56 个焊盘每个需 ~2.5 秒，总计过长，因此在运行时（不改场景保存值）把
 // MainController.debugCompleteAll 置为 true，再点 Scan board；场景重置后该值恢复为场景里保存的 false。
@@ -19,7 +21,7 @@ export class AllDoneScenario extends Scenario {
     expect(main.debugCompleteAll).toBe(false)
     main.debugCompleteAll = true
     try {
-      await t.pressScanAndWait()
+      await t.alignBoard()
     } finally {
       main.debugCompleteAll = false
     }

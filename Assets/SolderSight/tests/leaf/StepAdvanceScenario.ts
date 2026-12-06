@@ -13,7 +13,9 @@ export class StepAdvanceScenario extends Scenario {
     await sleep(1500)
     const t = new SolderSightLeafInteractor()
     const main = t.main()
-    await t.pressScanAndWait()
+    await t.resetBoardState()
+    t.resetSettings() // 语言缺省 en：提示卡为 "Temp: …" / "Tip: …"
+    await t.alignBoard()
 
     const s0 = main.getSnapshot()
     expect(s0.current === null).toBe(false)
@@ -25,8 +27,8 @@ export class StepAdvanceScenario extends Scenario {
     expect(main.tipCard.isShown()).toBe(true)
     expect(main.tipCard.getTarget()!.ref).toBe(s0.currentRef)
     const lines = main.tipCard.getContentLines().join("\n")
-    expect(lines.includes("烙铁温度")).toBe(true)
-    expect(lines.includes("烙铁头")).toBe(true)
+    expect(lines.includes("Temp:")).toBe(true)
+    expect(lines.includes("Tip:")).toBe(true)
 
     // 抓取并停留 → 完成一个焊盘
     await t.solderCurrentPad()
@@ -43,12 +45,12 @@ export class StepAdvanceScenario extends Scenario {
     const curInfo = main.overlay.getComponentInfo(s1.currentRef!)!
     expect(Math.max(...curInfo.padAlphas)).toBeGreaterThan(0.9)
 
-    // 已完成的焊盘高亮消失（元件已整体淡出，或该焊盘透明度为 0）
+    // v2：已完成的焊盘不再高亮，但留下 1 mm 绿点，padAlpha 不为 0（闪绿结束后只剩小绿点）
     const doneRef = cur0.substring(0, cur0.indexOf(":"))
     const donePad = cur0.substring(cur0.indexOf(":") + 1)
     const doneInfo = main.overlay.getComponentInfo(doneRef)!
     const idx = doneInfo.padIds.indexOf(donePad)
     expect(idx).toBeGreaterThan(-1)
-    expect(doneInfo.phase === "gone" || doneInfo.padAlphas[idx] === 0).toBe(true)
+    expect(doneInfo.padAlphas[idx]).toBeGreaterThan(0)
   }
 }
