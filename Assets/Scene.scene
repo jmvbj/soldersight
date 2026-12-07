@@ -2320,6 +2320,12 @@
     debugTargetU: true
     debugTargetV: true
     debugToleranceMm: true
+    enableSnap: true
+    snapEnterHorizMm: true
+    snapEnterHeightMm: true
+    snapExitHorizMm: true
+    snapExitHeightMm: true
+    snapBlendSpeed: true
     debugLog: true
   ScriptTypesDefault:
     {}
@@ -2341,6 +2347,12 @@
       debugTargetU: 0.892500
       debugTargetV: 0.562000
       debugToleranceMm: 2.500000
+      enableSnap: true
+      snapEnterHorizMm: !<float> 4.000000
+      snapEnterHeightMm: !<float> 40.000000
+      snapExitHorizMm: !<float> 6.000000
+      snapExitHeightMm: !<float> 60.000000
+      snapBlendSpeed: !<float> 10.000000
       debugLog: false
   ScriptTypes:
     "":

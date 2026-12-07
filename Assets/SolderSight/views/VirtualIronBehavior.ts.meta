@@ -42,8 +42,14 @@
     debugToleranceMm: false
     dwellIndicator: false
     enableConfirmButton: false
+    enableSnap: false
     handleVisual: false
     ironTip: false
+    snapBlendSpeed: false
+    snapEnterHeightMm: false
+    snapEnterHorizMm: false
+    snapExitHeightMm: false
+    snapExitHorizMm: false
     tipVisual: false
     virtualTable: false
   ScriptTypesHidden:
@@ -71,6 +77,12 @@
       debugTargetU: 0.892500
       debugTargetV: 0.562000
       debugToleranceMm: 2.500000
+      enableSnap: true
+      snapEnterHorizMm: !<float> 4.000000
+      snapEnterHeightMm: !<float> 40.000000
+      snapExitHorizMm: !<float> 6.000000
+      snapExitHeightMm: !<float> 60.000000
+      snapBlendSpeed: !<float> 10.000000
       debugLog: false
   ScriptTypes:
     -
@@ -92,4 +104,10 @@
     - '// @input float debugTargetU = 0.8925 {"hint":"（仅调试用）调试目标焊盘 U，默认为 R1 焊盘 1"}'
     - '// @input float debugTargetV = 0.562 {"hint":"（仅调试用）调试目标焊盘 V"}'
     - '// @input float debugToleranceMm = 2.5 {"hint":"（仅调试用）调试停留容差（毫米）"}'
+    - '// @input bool enableSnap = true {"hint":"预览器吸附：烙铁尖靠近候选焊盘时，自动把烙铁平移到烙铁尖落在焊盘中心板面高度（仅 preview 模式生效）"}'
+    - '// @input float snapEnterHorizMm = 4 {"hint":"吸附进入：水平距离不超过该值（毫米）"}'
+    - '// @input float snapEnterHeightMm = 40 {"hint":"吸附进入：离板高度不超过该值（毫米）"}'
+    - '// @input float snapExitHorizMm = 6 {"hint":"吸附退出：水平距离超过该值（毫米）；不小于进入值"}'
+    - '// @input float snapExitHeightMm = 60 {"hint":"吸附退出：离板高度超过该值（毫米）；不小于进入值"}'
+    - '// @input float snapBlendSpeed = 10 {"hint":"吸附过渡速度（每秒）：吸附程度 0→1 所需时间 = 1 / 该值，避免进出吸附时烙铁瞬移"}'
     - '// @input bool debugLog {"hint":"开启后每 0.5 秒输出一次烙铁尖板面坐标，并在启动时输出板角往返校验"}'

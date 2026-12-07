@@ -20,6 +20,8 @@
 //   onConfirm                      后备按钮被捏合（确认完成）
 //   onGrabStart / onGrabEnd        烙铁被抓起 / 放下
 //   isGrabbed()
+//   setSnapProvider(fn) / getSnapKey()   预览器吸附（任务 28.1）：候选焊盘由 MainController 提供，
+//                                        判定见 logic/ironSnap.ts，退出判定的做法见 onManipulationUpdate 注释
 //
 // 生命周期：onAwake 只创建组件与绑定事件；订阅 IK 事件、创建按钮、读取其它脚本都在 OnStartEvent 之后。
 
@@ -31,6 +33,7 @@ import { Button } from 'UIKit.lspkg/Scripts/Components/Button/Button';
 import { addContentToElement } from 'UIKit.lspkg/Scripts/Components/Content/ElementContentFactory';
 import { createDwell, tickDwell, DEFAULT_DWELL_THRESHOLD_S } from '../logic/dwellTracker';
 import { Dwell } from '../logic/types';
+import { decideSnap, SnapCandidate, SnapParams } from '../logic/ironSnap';
 import { VirtualTable } from './VirtualTable';
 import { DwellIndicator } from './DwellIndicator';
 
@@ -53,6 +56,8 @@ const IRON_COLLIDER_W_CM = 2.6;
 const COLOR_HANDLE = new vec4(0.78, 0.84, 0.95, 1);
 const COLOR_BARREL = new vec4(0.92, 0.93, 0.95, 1);
 const COLOR_TIP = new vec4(1.0, 0.5, 0.25, 1);
+/** 吸附中烙铁头颜色：亮白，与橙色烙铁头及叠加层的黄/青/绿/品红区分 */
+const COLOR_TIP_SNAPPED = new vec4(1.0, 1.0, 1.0, 1);
 
 @component
 export class VirtualIronBehavior extends BaseScriptComponent {
@@ -126,6 +131,30 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   debugToleranceMm: number = 2.5;
 
   @input
+  @hint('预览器吸附：烙铁尖靠近候选焊盘时，自动把烙铁平移到烙铁尖落在焊盘中心板面高度（仅 preview 模式生效）')
+  enableSnap: boolean = true;
+
+  @input
+  @hint('吸附进入：水平距离不超过该值（毫米）')
+  snapEnterHorizMm: number = 4;
+
+  @input
+  @hint('吸附进入：离板高度不超过该值（毫米）')
+  snapEnterHeightMm: number = 40;
+
+  @input
+  @hint('吸附退出：水平距离超过该值（毫米）；不小于进入值')
+  snapExitHorizMm: number = 6;
+
+  @input
+  @hint('吸附退出：离板高度超过该值（毫米）；不小于进入值')
+  snapExitHeightMm: number = 60;
+
+  @input
+  @hint('吸附过渡速度（每秒）：吸附程度 0→1 所需时间 = 1 / 该值，避免进出吸附时烙铁瞬移')
+  snapBlendSpeed: number = 10;
+
+  @input
   @hint('开启后每 0.5 秒输出一次烙铁尖板面坐标，并在启动时输出板角往返校验')
   debugLog: boolean = false;
 
@@ -154,6 +183,17 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   private started: boolean = false;
   /** 是否启用（preview 且 enableVirtualIron）；默认 true，真机门控由 MainController 调用 setActive(false) */
   private active: boolean = true;
+  /** 吸附候选提供者（MainController 注册）：新手模式只含当前目标，老手模式含全部未完成焊盘 */
+  private snapProvider: (() => SnapCandidate[]) | null = null;
+  /** 当前吸附的焊盘 key；未吸附为 null（松手后保持，下次抓取沿用） */
+  private snapKey: string | null = null;
+  /** 最近吸附的焊盘中心（板面毫米）；吸附程度衰减到 0 之前用它做过渡 */
+  private snapX: number = NaN;
+  private snapY: number = NaN;
+  /** 吸附程度 0~1：0 = 完全跟随鼠标，1 = 烙铁尖正好在焊盘中心板面高度 */
+  private snapBlend: number = 0;
+  private tipMaterial: Material | null = null;
+  private tipSnappedShown: boolean = false;
 
   onAwake(): void {
     // onAwake 只创建本节点上的组件并绑定事件，不访问其它脚本
@@ -217,9 +257,12 @@ export class VirtualIronBehavior extends BaseScriptComponent {
 
     this.paint(this.handleVisual, COLOR_HANDLE);
     this.paint(this.barrelVisual, COLOR_BARREL);
-    this.paint(this.tipVisual, COLOR_TIP);
+    this.tipMaterial = this.paint(this.tipVisual, COLOR_TIP);
 
     if (this.manipulation !== null) {
+      // 订阅顺序：本回调在 onStart 中订阅，早于后来者（如 LEAF 测试替身）；
+      // 事件在 InteractableManipulation 写入本帧位置之后触发，所以此处读到的是"未吸附时本应在的位置"
+      this.manipulation.onManipulationUpdate.add(() => this.onManipulationUpdate());
       this.manipulation.onManipulationStart.add(() => {
         this.grabbed = true;
         this.grabStartEvent.invoke();
@@ -227,6 +270,11 @@ export class VirtualIronBehavior extends BaseScriptComponent {
       });
       this.manipulation.onManipulationEnd.add(() => {
         this.grabbed = false;
+        // 松手保持：已吸附则立即完成过渡，烙铁停在吸附位置
+        if (this.snapKey !== null && this.snapBlend < 1) {
+          this.snapBlend = 1;
+          this.placeBySnap();
+        }
         this.grabEndEvent.invoke();
         if (this.debugLog) print('[VirtualIronBehavior] 烙铁已放下');
       });
@@ -249,17 +297,19 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   }
 
   /** 克隆材质并设置基础色；材质或视觉缺失时只记日志 */
-  private paint(visual: RenderMeshVisual, color: vec4): void {
+  private paint(visual: RenderMeshVisual, color: vec4): Material | null {
     try {
       if (isNull(visual) || isNull(visual.mainMaterial)) {
         print('[VirtualIronBehavior] 警告：烙铁部件视觉或材质未连接，跳过上色');
-        return;
+        return null;
       }
       const mat = visual.mainMaterial.clone();
       mat.mainPass.baseColor = color;
       visual.mainMaterial = mat;
+      return mat;
     } catch (e) {
       print('[VirtualIronBehavior] 错误：烙铁上色失败：' + String(e));
+      return null;
     }
   }
 
@@ -348,6 +398,7 @@ export class VirtualIronBehavior extends BaseScriptComponent {
       this.tip = null;
       this.clearTarget();
       this.setConfirmVisible(false);
+      this.resetSnap();
     }
     this.sceneObject.enabled = this.active;
     print('[VirtualIronBehavior] ' + (this.active ? '启用' : '禁用并隐藏') + '虚拟烙铁');
@@ -360,6 +411,115 @@ export class VirtualIronBehavior extends BaseScriptComponent {
   setFallbackEnabled(on: boolean): void {
     this.fallbackOn = on;
     if (!on) this.setConfirmVisible(false);
+  }
+
+  // ---------- 吸附 ----------
+
+  /** 注册吸附候选提供者；只在烙铁被抓取的帧调用。传 null 取消 */
+  setSnapProvider(provider: (() => SnapCandidate[]) | null): void {
+    this.snapProvider = provider;
+  }
+
+  /** 是否处于"完全吸附"：吸附开启、已吸附到某焊盘且过渡完成（松手后保持在吸附位置时仍为 true；只读） */
+  isFullySnapped(): boolean {
+    return this.active && this.enableSnap === true && this.snapKey !== null && this.snapBlend >= 1;
+  }
+
+  /** 当前吸附的焊盘 key，未吸附为 null（只读，供调试 / 验证） */
+  getSnapKey(): string | null {
+    return this.snapKey;
+  }
+
+  private resetSnap(): void {
+    this.snapKey = null;
+    this.snapBlend = 0;
+    this.snapX = NaN;
+    this.snapY = NaN;
+    this.setSnapVisual(false);
+  }
+
+  /**
+   * 每帧（被抓取时）由 InteractableManipulation.onManipulationUpdate 触发，此时它刚把"鼠标射线给出的位置"写入 IronRoot。
+   *
+   * 退出判定的做法（避免永远退不出）：
+   *   InteractableManipulation 每帧都根据交互射线重新算出绝对位置并整体覆盖 IronRoot（与上一帧我们改过的位置无关），
+   *   所以在本回调开头，烙铁尖的位置恰好是"未吸附时 manipulation 本应给出的位置"（自然位置）。
+   *   进入 / 退出判定一律用这个自然位置，不用吸附后的位置：鼠标拖离时自然位置先远离焊盘，
+   *   水平距离 > 6 mm 或高度 > 60 mm 即退出；若用吸附后的位置，烙铁尖永远贴在焊盘上，永远退不出。
+   *   判定后再在自然位置上叠加吸附位移：位移 = (焊盘中心板面点 - 自然烙铁尖) × 吸附程度，
+   *   吸附程度按 snapBlendSpeed 在 0~1 之间渐变，进出吸附不会瞬移。烙铁整体平移，倾角不变。
+   */
+  private onManipulationUpdate(): void {
+    if (!this.started || !this.active) return;
+    if (this.enableSnap !== true || this.snapProvider === null) {
+      if (this.snapKey !== null || this.snapBlend > 0) this.resetSnap();
+      return;
+    }
+    try {
+      const natural = this.readTip(); // 此刻读到的是自然位置
+      let candidates: SnapCandidate[] = [];
+      try {
+        candidates = this.snapProvider();
+      } catch (e) {
+        print('[VirtualIronBehavior] 错误：获取吸附候选失败：' + String(e));
+      }
+      let target: SnapCandidate | null = null;
+      if (natural !== null) {
+        const params: SnapParams = {
+          enterHorizMm: this.snapEnterHorizMm,
+          enterHeightMm: this.snapEnterHeightMm,
+          exitHorizMm: this.snapExitHorizMm,
+          exitHeightMm: this.snapExitHeightMm,
+        };
+        const r = decideSnap(natural.xMm, natural.yMm, natural.heightMm, candidates, this.snapKey, params);
+        target = r.snapped ? r.target : null;
+      }
+
+      const prevKey = this.snapKey;
+      if (target !== null) {
+        this.snapKey = target.key;
+        this.snapX = target.xMm;
+        this.snapY = target.yMm;
+      } else {
+        this.snapKey = null;
+      }
+      if (this.snapKey !== prevKey) {
+        print(
+          '[VirtualIronBehavior] ' + (this.snapKey !== null ? '吸附到 ' + this.snapKey : '退出吸附（原 ' + String(prevKey) + '）'),
+        );
+      }
+
+      const speed = this.snapBlendSpeed > 0 ? this.snapBlendSpeed : 10;
+      const step = Math.min(0.1, getDeltaTime()) * speed;
+      this.snapBlend = this.snapKey !== null ? Math.min(1, this.snapBlend + step) : Math.max(0, this.snapBlend - step);
+      this.setSnapVisual(this.snapKey !== null);
+      if (this.snapBlend > 0) this.placeBySnap();
+    } catch (e) {
+      print('[VirtualIronBehavior] 错误：吸附处理失败：' + String(e));
+    }
+  }
+
+  /** 按当前吸附程度平移 IronRoot，使烙铁尖向焊盘中心板面点靠拢（snapBlend = 1 时恰好重合） */
+  private placeBySnap(): void {
+    if (isNull(this.virtualTable) || isNull(this.ironTip) || !isFinite(this.snapX + this.snapY)) return;
+    const desired = this.virtualTable.boardMmToWorld(this.snapX, this.snapY, 0);
+    if (desired === null) return;
+    const tipWorld = this.ironTip.getTransform().getWorldPosition();
+    const delta = desired.sub(tipWorld).uniformScale(this.snapBlend);
+    const root = this.sceneObject.getTransform();
+    root.setWorldPosition(root.getWorldPosition().add(delta));
+  }
+
+  /** 吸附视觉反馈：吸附中烙铁头变亮白，退出恢复橙色 */
+  private setSnapVisual(on: boolean): void {
+    if (on === this.tipSnappedShown) return;
+    this.tipSnappedShown = on;
+    if (this.tipMaterial === null) return;
+    try {
+      this.tipMaterial.mainPass.baseColor = on ? COLOR_TIP_SNAPPED : COLOR_TIP;
+    } catch (e) {
+      print('[VirtualIronBehavior] 错误：更新吸附视觉失败：' + String(e));
+    }
   }
 
   // ---------- 每帧 ----------

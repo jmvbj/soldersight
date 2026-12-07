@@ -25,6 +25,7 @@ import { BoardRepository, TipsRepository } from '../logic/repository';
 import { completePad, createState, isAllDone, nextPad, padKey, selectTarget, setMode, undoLast } from '../logic/stepController';
 import { createDwell, tickDwell } from '../logic/dwellTracker';
 import { uvToBoardMmXY } from '../logic/coords';
+import { SnapCandidate } from '../logic/ironSnap';
 import { tipsData } from '../data/tips_data';
 import { getActiveBoard, subscribeBoardChanged } from './ActiveBoard';
 import { OverlayView } from './OverlayView';
@@ -212,6 +213,7 @@ export class MainController extends BaseScriptComponent {
     this.scan.onScanComplete.add(() => this.guard('onScanComplete', () => this.handleScanComplete()));
     this.modeToggle.onModeChanged.add((m: Mode) => this.guard('onModeChanged', () => this.handleModeChanged(m)));
     this.iron.onConfirm.add(() => this.guard('onConfirm', () => this.handleConfirm()));
+    this.iron.setSnapProvider(() => this.snapCandidates());
     if (!isNull(this.input)) {
       this.input.onNext.add(() => this.guard('onNext', () => this.advance('Next 按钮')));
       this.input.onBack.add(() => this.guard('onBack', () => this.back()));
@@ -606,7 +608,8 @@ export class MainController extends BaseScriptComponent {
   private tick(): void {
     const dt = Math.min(0.1, getDeltaTime());
     const tip = this.iron.getTip();
-    const active = this.iron.isGrabbed() && tip !== null && tip.inside;
+    // 完全吸附（含吸附后松手）视为"放在焊盘上"，允许停留计时继续；未吸附时仍须抓取
+    const active = (this.iron.isGrabbed() || this.iron.isFullySnapped()) && tip !== null && tip.inside;
 
     if (active && this.state !== null && this.state.mode === 'expert') {
       this.selectByProximity();
@@ -750,6 +753,26 @@ export class MainController extends BaseScriptComponent {
       current: s !== null && s.current !== null ? s.current.ref + ':' + s.current.padId : null,
       currentRef: s !== null && s.current !== null ? s.current.ref : null,
     };
+  }
+
+  /** 烙铁吸附候选（只读，不改状态）：新手模式只含当前目标，老手模式为全部未完成焊盘；未扫描或已完成时为空 */
+  private snapCandidates(): SnapCandidate[] {
+    const s = this.state;
+    if (this.failed || !this.scanned || this.finished || s === null) return [];
+    const out: SnapCandidate[] = [];
+    if (s.mode === 'expert') {
+      for (const p of s.order) {
+        const k = padKey(p);
+        if (s.done.has(k)) continue;
+        const pp = this.padPos.get(k);
+        if (pp !== undefined) out.push({ key: k, xMm: pp.xMm, yMm: pp.yMm });
+      }
+    } else if (s.current !== null) {
+      const k = padKey(s.current);
+      const pp = this.padPos.get(k);
+      if (pp !== undefined) out.push({ key: k, xMm: pp.xMm, yMm: pp.yMm });
+    }
+    return out;
   }
 
   /** 只读：焊盘中心的板面毫米坐标，未知焊盘返回 null（供 LEAF 把烙铁移到目标焊盘） */

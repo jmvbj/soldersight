@@ -85,3 +85,10 @@ LEAF 汇总行：4 个错误，均为 `[IK right]` 的 `convergence_timeout`：
 | 加色显示观感（需求 13、14.7） | 黑色透明、线宽可辨、0.42 m 处可读性只能在真机显示器上判断 | 需真机，feel unproven |
 | 真机 Next/Back、语言、模式控件的手感 | 预览器 IK 手不等于真机手部追踪；`solder-ik-reach` 的已知限制使两个控件的可达性也未在预览器验证 | 需真机，feel unproven |
 | 真机 WorldQuery 两角捏合 | `Device_Input` 的 hitTest、"No surface found, move closer" 提示只能在真机验证 | 需真机，feel unproven |
+
+## 任务 28.2 复测（烙铁吸附加入后）
+
+- 日期：2026-12-07；执行目标：可见 Preview 1；11 个场景逐个串行运行一遍
+- 结果与上文一致：10 通过，`solder-ik-reach` 失败（已知限制，需求 25.7，失败原因同为 `[IK right]` 对 `SettingsRow_language` 与 `ModeSwitch` 的 `convergence_timeout`），无非预期失败
+- `solder-ik-reach` 运行时相机临时放到 (0, 10, -10)，旋转 (-45, 0, 0)（看向 (0, -20, -40) 附近），运行后恢复。场景中该相机原本地变换读数为位置 (0, 0, 0)、旋转 (0, 0, 0)，已按此值恢复（与 git 中保存的场景一致）；运行时的 (0.74, 0, -21.02) 是预览器设备跟踪写入的运行时位姿，不是场景保存值
+- 本次 `MainController` 增加了"完全吸附时（含吸附后松手）允许停留计时"；`solder-step-advance`、`solder-confirm-fallback`、`solder-tipcard-follows-iron` 均通过，未受影响
