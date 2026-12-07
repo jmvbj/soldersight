@@ -4,6 +4,8 @@ SolderSight 是运行在 Snap Spectacles（SPECS）上的 AR 焊接助手，用 
 
 English version: [README.md](README.md)
 
+**演示视频(Lens Studio 预览器录屏,1 分 11 秒):** https://youtu.be/B8eGUYDea3s
+
 > 本文使用的状态标注
 > - **logic proven**：有自动化测试证明（pytest、Jest、Lens Studio 预览器中的 LEAF 场景）。
 > - **feel unproven**：依赖真机（舒适度、可读性、手部追踪、真实表面），尚未在真机验证。

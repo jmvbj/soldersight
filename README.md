@@ -4,6 +4,8 @@ SolderSight is an AR soldering assistant for Snap Spectacles (SPECS), built with
 
 中文说明见 [README.zh-CN.md](README.zh-CN.md).
 
+**Demo video (Lens Studio preview, 1:11):** https://youtu.be/B8eGUYDea3s
+
 > Status legend used in this document
 > - **logic proven**: covered by automated tests (pytest, Jest, LEAF scenes in the Lens Studio preview).
 > - **feel unproven**: depends on real hardware (comfort, readability, hand tracking, real surfaces). Not verified on a device.

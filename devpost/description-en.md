@@ -2,6 +2,8 @@
 
 **Pitch:** Pinch two corners of any KiCad board, and SolderSight walks you pad by pad through the soldering order, with each component's value drawn on its pad. Your eyes stay on the board.
 
+**Demo video:** https://youtu.be/B8eGUYDea3s · **Code:** https://github.com/jmvbj/soldersight
+
 ## What it does
 
 SolderSight is a Lens Studio project for Snap Spectacles. The status labels below follow one rule: **logic proven** means automated tests cover it; **feel unproven** means it needs real glasses, which I did not have.
